@@ -8,9 +8,11 @@ BR2_aarch64=y
 BR2_JLEVEL=2
 BR2_PACKAGE_HOST_LINUX_HEADERS_CUSTOM_6_12=y
 BR2_TOOLCHAIN_BUILDROOT_CXX=y
-BR2_DL_DIR="/home/hatch/workspace/goals/seed-ac3-haos/project/haos-cache/dl"
+# 官方 HAOS 约定：enter.sh 把 $CACHE_DIR（默认 $HOME/hassos-cache）挂到容器 /cache，
+# DL/CCACHE 必须写容器内路径，写宿主机绝对路径在 CI/他人机器上必挂。
+BR2_DL_DIR="/cache/dl"
 BR2_CCACHE=y
-BR2_CCACHE_DIR="/home/hatch/workspace/goals/seed-ac3-haos/project/haos-cache/cc"
+BR2_CCACHE_DIR="/cache/cc"
 BR2_ENABLE_LTO=y
 BR2_GLOBAL_PATCH_DIR="$(BR2_EXTERNAL_HAOS_PATH)/patches $(BR2_EXTERNAL_HAOS_PATH)/board/beeconmini/seed-ac3/patches"
 BR2_REPRODUCIBLE=y

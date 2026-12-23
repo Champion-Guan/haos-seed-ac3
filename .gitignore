@@ -25,3 +25,4 @@ boards/**/rootfs-overlay/usr/lib/seed-ac3/panel8124
 
 __pycache__/
 *.pyc
+.cache/

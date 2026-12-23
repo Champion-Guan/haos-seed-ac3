@@ -43,8 +43,8 @@ jobs:
         uses: actions/cache@v4
         with:
           path: |
-            ~/.cache/ccache
-            work/operating-system/output/dl
+            .cache/dl
+            .cache/cc
           key: haos-${{ matrix.board }}-${{ hashFiles('upstream.lock', 'configs/**') }}
           restore-keys: haos-${{ matrix.board }}-
 

@@ -10,6 +10,10 @@ DEFCONFIG=$(echo "$BOARD" | tr '-' '_')
 . "$REPO/upstream.lock"
 WORK="$REPO/work"; OS="$WORK/operating-system"
 mkdir -p "$WORK" "$REPO/out"
+# enter.sh 把 $CACHE_DIR 挂到容器 /cache（defconfig 的 DL/CCACHE 在其下）。
+# 固定到仓库内 .cache：CI 可缓存、本地不污染 HOME、路径可写。
+export CACHE_DIR="${CACHE_DIR:-$REPO/.cache}"
+mkdir -p "$CACHE_DIR/dl" "$CACHE_DIR/cc"
 
 if [ ! -d "$OS/.git" ]; then
   git clone --filter=blob:none "$UPSTREAM_REPO" "$OS"
