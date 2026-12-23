@@ -1,0 +1,72 @@
+#!/usr/sbin/nft -f
+# SEED AC3 router default rules — NAT + forwarding + firewall.
+# Topology assumption (changeable): eth0 = WAN (standalone 2.5G port),
+# br-lan (DSA lan1-8 via eth1 conduit) = LAN 192.168.50.0/24.
+# Loaded by seed-ac3-router.service. Uses its own table so HAOS/Docker
+# chains are not flushed. UNVERIFIED on hardware; in particular check
+# interaction with Docker's chains and PPE flow offload
+# (CONFIG_NFT_FLOW_OFFLOAD; flowtable not enabled here by default —
+# enable only after DSA+PPE offload is hardware-verified).
+#
+# If WAN is PPPoE, the WAN interface becomes ppp0: change WAN_IF below
+# (or add ppp0 alongside eth0) when enabling the PPPoE NM template.
+
+define WAN_IF = "eth0"
+define LAN_IF = "br-lan"
+define LAN_NET = 192.168.50.0/24
+
+table inet seed_ac3 {
+    chain input {
+        type filter hook input priority filter; policy drop;
+
+        iif "lo" accept
+        ct state established,related accept
+        ct state invalid drop
+
+        # LAN side: full access to router services (HA UI 8123, SSH,
+        # DNS/DHCP handled by dnsmasq on br-lan).
+        iifname $LAN_IF accept
+
+        # WAN side: only DHCP client replies + ICMP echo (rate-limited).
+        # No management ports exposed to WAN by default.
+        iifname $WAN_IF udp sport 67 udp dport 68 accept
+        iifname $WAN_IF ip protocol icmp icmp type echo-request limit rate 5/second accept
+        # PPPoE discovery/session ethertypes are handled below L3 and
+        # need no input rule; ppp0 traffic matches $WAN_IF only if
+        # WAN_IF is changed to ppp0 (see header).
+    }
+
+    chain forward {
+        type filter hook forward priority filter; policy drop;
+
+        ct state established,related accept
+        ct state invalid drop
+
+        # LAN -> WAN: allow (NAT applied in postrouting).
+        iifname $LAN_IF oifname $WAN_IF accept
+        # LAN -> LAN via bridge is L2-switched, does not hit forward
+        # unless bridge netfilter is enabled; no rule needed.
+
+        # WAN -> LAN: no unsolicited forwarding by default.
+        # Port-forward example (uncomment + adapt; also needs a DNAT
+        # rule in prerouting below):
+        # iifname $WAN_IF oifname $LAN_IF ip daddr 192.168.50.10 tcp dport 8123 accept
+    }
+
+    chain output {
+        type filter hook output priority filter; policy accept;
+    }
+
+    chain prerouting {
+        type nat hook prerouting priority dstnat; policy accept;
+        # Port-forward DNAT example (disabled by default):
+        # iifname $WAN_IF tcp dport 8123 dnat ip to 192.168.50.10:8123
+    }
+
+    chain postrouting {
+        type nat hook postrouting priority srcnat; policy accept;
+        # Masquerade LAN traffic leaving via WAN (works for DHCP WAN;
+        # for PPPoE change oifname to ppp0).
+        oifname $WAN_IF ip saddr $LAN_NET masquerade
+    }
+}

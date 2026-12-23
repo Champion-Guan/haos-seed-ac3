@@ -1,0 +1,22 @@
+# Load SEED AC3 router nftables rules at boot.
+# Enable via symlink: etc/systemd/system/multi-user.target.wants/
+#   seed-ac3-router.service -> ../seed-ac3-router.service
+# (Buildroot overlay: create the symlink in the overlay tree or in
+# post-build; not created here to keep this a plain file drop.)
+# dnsmasq runs under its own packaged unit; ensure it starts after
+# br-lan exists (NM brings the bridge up; dnsmasq bind-dynamic
+# tolerates the interface appearing later).
+[Unit]
+Description=SEED AC3 router nftables rules
+After=network-pre.target
+Before=network.target
+Wants=network-pre.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/sbin/nft -f /etc/nftables/router.nft
+ExecReload=/usr/sbin/nft -f /etc/nftables/router.nft
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

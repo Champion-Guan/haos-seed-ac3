@@ -1,0 +1,19 @@
+# SEED AC3 标记文件：改这里即可改开机行为，免重编镜像。
+# 改完重启生效。文件缺失/损坏时系统回退安全默认（官方源、不自动装）。
+# 本文件在 boot 分区，OTA 升级时会保留；刷机前在电脑上也能改。
+#
+# zone=cn|global            区域（影响默认镜像与预设）
+# mirrors=cn|official       镜像源默认（8124 面板里手动改过后以面板为准）
+# definst=on|off            首启自动装集成总开关
+# definst_items=...         自动装清单，逗号分隔，可选:
+#                           hacs,xiaomi_miot,xiaomi_home,midea_ac_lan,haier
+#                           （涂鸦为 HA 内置集成，无需安装）
+# lang=zh-CN|en             8124 面板语言
+# github_proxy=             可选，GitHub 下载代理前缀，如 https://ghfast.top
+#                           留空为直连 github.com
+zone=cn
+mirrors=cn
+definst=on
+definst_items=hacs,xiaomi_miot,xiaomi_home,midea_ac_lan,haier
+lang=zh-CN
+github_proxy=

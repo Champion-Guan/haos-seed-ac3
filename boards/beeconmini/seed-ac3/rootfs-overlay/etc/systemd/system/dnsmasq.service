@@ -1,0 +1,17 @@
+# SEED AC3 dnsmasq unit (Buildroot dnsmasq package ships only a SysV
+# init script, no systemd unit; HAOS is systemd). Config in
+# /etc/dnsmasq.d/seed-ac3-lan.conf; main /etc/dnsmasq.conf may not exist,
+# so point dnsmasq at the conf-dir explicitly and run foreground.
+[Unit]
+Description=SEED AC3 LAN DHCP/DNS (dnsmasq)
+After=network.target NetworkManager.service
+Wants=network.target
+
+[Service]
+Type=simple
+ExecStart=/usr/sbin/dnsmasq --keep-in-foreground --conf-file=/dev/null --conf-dir=/etc/dnsmasq.d
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,20 @@
+# Template: enslave one DSA LAN port to br-lan.
+# Create one file per port (lan4..lan8): copy, drop ".example",
+# set id=lanN-slave and interface-name=lanN. Actual port names/order
+# are UNVERIFIED until DSA probe on hardware (DRIVER-PORTING.md §8);
+# adjust names to whatever the driver enumerates.
+# eth1 (conduit) itself gets NO NM connection / no IP — DSA conduit
+# is managed by the switch driver.
+# Files must be installed 0600 root:root.
+[connection]
+id=lan4-slave
+type=ethernet
+interface-name=lan4
+autoconnect=true
+master=br-lan
+slave-type=bridge
+
+[ethernet]
+
+[bridge-port]
+# path-cost / priority left default.

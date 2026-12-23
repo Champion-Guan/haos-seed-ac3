@@ -1,0 +1,13 @@
+[Unit]
+Description=SEED AC3 registry mirror config (bind-mount generated config)
+After=mnt-overlay.mount
+Before=containerd.service docker.service
+RequiresMountsFor=/mnt/overlay
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/seed-ac3/apply-mirrors.sh
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

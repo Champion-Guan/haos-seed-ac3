@@ -1,0 +1,13 @@
+[Unit]
+Description=SEED AC3 boot marker file (seed-ac3.txt) parse
+After=mnt-boot.mount mnt-overlay.mount
+Before=seed-ac3-mirrors.service seed-ac3-panel.service
+RequiresMountsFor=/mnt/boot /mnt/overlay
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/seed-ac3/panel8124 boot-markers
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

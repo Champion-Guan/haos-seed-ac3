@@ -1,0 +1,6 @@
+# 锁定的官方 HAOS 上游版本。CI 检查新 release 后开 PR 更新本文件；
+# 构建只认这里的版本，rebase/构建失败时不发布。
+# 当前为 dev 分支 commit（镜像版本 19.0.dev 系列）；官方发正式版后切到 release tag。
+UPSTREAM_REPO=https://github.com/home-assistant/operating-system
+UPSTREAM_REF=c91146d
+UPSTREAM_VERSION=19.0.dev

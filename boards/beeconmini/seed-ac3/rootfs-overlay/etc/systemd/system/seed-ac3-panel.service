@@ -1,0 +1,13 @@
+[Unit]
+Description=SEED AC3 management panel (8124)
+After=network.target mnt-overlay.mount
+RequiresMountsFor=/mnt/overlay
+
+[Service]
+Type=simple
+ExecStart=/usr/lib/seed-ac3/panel8124
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

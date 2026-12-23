@@ -1,0 +1,26 @@
+# LAN bridge br-lan: DSA lan1-8 (via eth1 conduit) enslaved here.
+# Static 192.168.50.1/24 is a PLACEHOLDER subnet (avoids 88/89 test
+# subnets); change together with dnsmasq + nftables LAN_NET.
+# File must be installed 0600 root:root or NM refuses to load it.
+[connection]
+id=br-lan
+type=bridge
+interface-name=br-lan
+autoconnect=true
+autoconnect-priority=20
+
+[bridge]
+stp=false
+# Forward delay 0: single bridge, no loops expected; enable STP if
+# the user ever bridges two AC3s / loop-prone topology.
+
+[ipv4]
+method=manual
+address1=192.168.50.1/24
+# No gateway/DNS on LAN side: this device IS the gateway; dnsmasq
+# serves DHCP/DNS to clients.
+
+[ipv6]
+method=link-local
+
+[proxy]

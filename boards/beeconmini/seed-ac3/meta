@@ -1,0 +1,22 @@
+# BeeconMini SEED AC3 (MT7986A) — HAOS board metadata
+# Basis: odroid-m1 / green meta (U-Boot + eMMC), generic-aarch64 (machine).
+# AC3 specifics: U-Boot 2023.07 lives in SPI NOR (BL2/FIP), NOT distributed
+# with the image, so BOOT_SPL=false (genimage nospl path is empty).
+BOARD_ID=seed-ac3
+BOARD_NAME="BeeconMini SEED AC3"
+CHASSIS=embedded
+BOOTLOADER=uboot
+KERNEL_FILE=Image
+# eMMC currently uses GPT (images/swap/kernel/rootfs/rootfs_data).
+# TODO: verify vendor U-Boot GPT + FAT/ext4 load support before first image;
+# fall back to hybrid if `part`/`load` misbehaves on GPT.
+PARTITION_TABLE_TYPE=gpt
+BOOT_SIZE=32M
+BOOT_SPL=false
+# RAUC bootstate env lives in hassos-bootstate eMMC partition
+# (scripts/rauc.sh writes /etc/fw_env.config from BOOT_ENV_SIZE).
+# TODO: alternative is NOR u-boot-env @0x40000 (64K); eMMC bootstate chosen
+# to avoid touching NOR during OTA. U-Boot script must read the same place.
+BOOT_ENV_SIZE=0x8000
+SUPERVISOR_MACHINE=qemuarm-64
+SUPERVISOR_ARCH=aarch64

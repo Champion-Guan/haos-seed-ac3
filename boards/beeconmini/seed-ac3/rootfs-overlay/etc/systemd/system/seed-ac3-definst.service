@@ -1,0 +1,14 @@
+[Unit]
+Description=SEED AC3 first-boot default integration install (definst)
+After=network-online.target haos-supervisor.service mnt-overlay.mount mnt-data.mount
+Wants=network-online.target
+RequiresMountsFor=/mnt/overlay /mnt/data
+
+[Service]
+# simple + 自行退出：不阻塞启动，失败只写状态文件供面板查看/重试
+Type=simple
+ExecStart=/usr/lib/seed-ac3/panel8124 firstboot-install
+TimeoutStartSec=45min
+
+[Install]
+WantedBy=multi-user.target

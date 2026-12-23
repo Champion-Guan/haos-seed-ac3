@@ -1,0 +1,25 @@
+# WAN DHCP template — enable EITHER this OR wan-pppoe, not both.
+# Assumption (changeable): eth0 = standalone 2.5G port = WAN.
+# File must be installed 0600 root:root or NM refuses to load it.
+# UUID is a placeholder; regenerate on device (nmcli connection add)
+# or keep — must be unique among connections on the device.
+[connection]
+id=wan-dhcp
+type=ethernet
+interface-name=eth0
+autoconnect=true
+autoconnect-priority=10
+
+[ethernet]
+# MAC clone / MTU left default; set mtu=1492 only for PPPoE path.
+
+[ipv4]
+method=auto
+# Use ISP DNS via NM for the router itself; LAN clients use dnsmasq.
+ignore-auto-dns=false
+
+[ipv6]
+method=auto
+addr-gen-mode=default
+
+[proxy]

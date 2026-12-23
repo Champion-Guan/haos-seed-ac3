@@ -1,0 +1,32 @@
+# WAN PPPoE template — enable EITHER this OR wan-dhcp, not both.
+# User's broadband type is UNKNOWN; this is a placeholder template.
+# Replace __PPPOE_USERNAME__/__PPPOE_PASSWORD__ on the device or the
+# user's computer — never commit real credentials to the repo.
+# Assumption (changeable): eth0 = standalone 2.5G port = WAN.
+# When PPPoE is active the routed WAN interface is ppp0: update
+# nftables WAN_IF and dnsmasq except-interface accordingly.
+# File must be installed 0600 root:root or NM refuses to load it.
+[connection]
+id=wan-pppoe
+type=pppoe
+interface-name=eth0
+autoconnect=false
+autoconnect-priority=10
+
+[pppoe]
+username=__PPPOE_USERNAME__
+password=__PPPOE_PASSWORD__
+# service=__PPPOE_SERVICE_NAME__   # only if the ISP requires it
+
+[ethernet]
+mtu=1492
+
+[ipv4]
+method=auto
+ignore-auto-dns=false
+
+[ipv6]
+method=auto
+addr-gen-mode=default
+
+[proxy]

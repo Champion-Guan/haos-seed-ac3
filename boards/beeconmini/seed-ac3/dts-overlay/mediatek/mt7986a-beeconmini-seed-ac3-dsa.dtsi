@@ -1,0 +1,114 @@
+// SPDX-License-Identifier: (GPL-2.0 OR MIT)
+/*
+ * DSA variant of the RTL8373 switch node for SEED AC3, for the community
+ * rtl837x-dsa-driver (JiaY-shi/rtl837x-dsa-driver, GPL-2.0).
+ *
+ * Usage: in mt7986a-beeconmini-seed-ac3.dts, delete the vendor rtl8373n
+ * node and include this fragment instead (it attaches under &mdio).
+ *
+ * Driver facts (source review, see ../DRIVER-PORTING.md):
+ *  - probe is an mdio_device; node must sit on the MDIO bus with reg=<29>
+ *    (0x1d, Realtek indirect MDIO management address used by the driver;
+ *    TODO: confirm AC3 strapping answers at 29 and does not collide with
+ *    RTL8221B @7 or RTL8224 PHYs behind the switch).
+ *  - compatible must be "realtek,rtl837x".
+ *  - reset-gpios name is "reset"; driver pulses 1-0-1 (100ms each), so
+ *    GPIO_ACTIVE_HIGH matches vendor reset-pin flags=0.
+ *  - rtl837x,sds0mode / sds1mode strings include "2500base-x".
+ *    TODO: which SerDes (0 or 1) is wired to GMAC1 is unknown; both are
+ *    set to 2500base-x here as a starting point. Risk: the other SerDes
+ *    may serve an RTL8224-attached LAN port. Determine by testing one
+ *    at a time (sds0 only, then sds1 only) and watching CPU link.
+ *  - RTL8373 in driver: num_ports=9, valid mask ports 0-8, identity port
+ *    map. Ports 0-7 assumed UTP LAN (4 internal PHY + 4 via RTL8224),
+ *    port 8 assumed SerDes CPU port. TODO: physical RJ45 order vs port
+ *    numbers is UNVERIFIED; label lan1..lan8 are placeholders to remap
+ *    after link-up tests per socket.
+ *  - swap properties (sds*-rx/tx-swap, phy-mdi-reverse,
+ *    phy-tx-polarity-swap) unknown for AC3; start with none, add if
+ *    link fails / pairs reversed.
+ */
+
+&mdio {
+	rtl837x: switch@1d {
+		compatible = "realtek,rtl837x";
+		reg = <29>;
+
+		#address-cells = <1>;
+		#size-cells = <0>;
+
+		reset-gpios = <&pio 10 GPIO_ACTIVE_HIGH>;
+
+		rtl837x,sds0mode = "2500base-x";
+		rtl837x,sds1mode = "2500base-x";
+		/* sds0-rx-swap; sds0-tx-swap; */
+		/* sds1-rx-swap; sds1-tx-swap; */
+		/* phy-mdi-reverse; phy-tx-polarity-swap; */
+
+		ports {
+			#address-cells = <1>;
+			#size-cells = <0>;
+
+			port@0 {
+				reg = <0>;
+				label = "lan1";
+				phy-mode = "internal";
+			};
+
+			port@1 {
+				reg = <1>;
+				label = "lan2";
+				phy-mode = "internal";
+			};
+
+			port@2 {
+				reg = <2>;
+				label = "lan3";
+				phy-mode = "internal";
+			};
+
+			port@3 {
+				reg = <3>;
+				label = "lan4";
+				phy-mode = "internal";
+			};
+
+			port@4 {
+				reg = <4>;
+				label = "lan5";
+				phy-mode = "internal";
+			};
+
+			port@5 {
+				reg = <5>;
+				label = "lan6";
+				phy-mode = "internal";
+			};
+
+			port@6 {
+				reg = <6>;
+				label = "lan7";
+				phy-mode = "internal";
+			};
+
+			port@7 {
+				reg = <7>;
+				label = "lan8";
+				phy-mode = "internal";
+			};
+
+			port@8 {
+				reg = <8>;
+				label = "cpu";
+				ethernet = <&gmac1>;
+				phy-mode = "2500base-x";
+
+				fixed-link {
+					speed = <2500>;
+					full-duplex;
+					pause;
+				};
+			};
+		};
+	};
+};
