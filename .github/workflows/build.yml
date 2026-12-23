@@ -9,7 +9,7 @@ on:
         required: false
   push:
     branches: [main]
-    paths: [".github/workflows/build.yml"]
+    paths: [".github/workflows/build.yml", "scripts/**", "panel8124/**", "boards/**", "configs/**", "upstream.lock"]
     tags: ["v*"]
 
 jobs:
