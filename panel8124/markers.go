@@ -23,14 +23,14 @@ func markerPath() string { return filepath.Join(bootDir, "seed-ac3.txt") }
 // 安全默认（标记缺失/损坏时）
 var safeMarkers = markers{
 	Zone: "global", Mirrors: "official", Definst: "off",
-	DefinstItems: nil, Lang: "zh-CN",
+	DefinstItems: nil, Lang: "zh-CN", Autoscan: "off",
 }
 
 // 出厂默认（写入镜像 boot 分区的 seed-ac3.txt 内容与此一致）
 var factoryMarkers = markers{
 	Zone: "cn", Mirrors: "cn", Definst: "on",
 	DefinstItems: []string{"hacs", "xiaomi_miot", "xiaomi_home", "midea_ac_lan", "haier"},
-	Lang:         "zh-CN",
+	Lang:         "zh-CN", Autoscan: "on",
 }
 
 type markers struct {
@@ -40,6 +40,7 @@ type markers struct {
 	DefinstItems []string `json:"definstItems"` // 要装的清单 id，见 definst.go
 	Lang         string   `json:"lang"`         // zh-CN | en（面板语言）
 	GithubProxy  string   `json:"githubProxy"`  // 可选，GitHub 下载代理前缀，空=直连
+	Autoscan     string   `json:"autoscan"`     // on|off 开机镜像测速选优（dev3）
 	Source       string   `json:"source"`       // file | safe-default
 	Warnings     []string `json:"warnings,omitempty"`
 }
@@ -106,6 +107,12 @@ func loadMarkers() markers {
 			} else {
 				m.Warnings = append(m.Warnings, "lang 取值非法已回退 zh-CN: "+v)
 			}
+		case "autoscan":
+			if v == "on" || v == "off" {
+				m.Autoscan = v
+			} else {
+				m.Warnings = append(m.Warnings, "autoscan 取值非法已回退 off: "+v)
+			}
 		case "github_proxy":
 			if v == "" || strings.HasPrefix(v, "https://") {
 				m.GithubProxy = strings.TrimSuffix(v, "/")
@@ -137,13 +144,15 @@ func renderMarkers(m markers) string {
 # lang=zh-CN|en             8124 面板语言
 # github_proxy=             可选，GitHub 下载代理前缀，如 https://ghfast.top
 #                           留空为直连 github.com
+# autoscan=on|off           开机镜像测速选优（docker 启动前，45 秒超时）
 zone=%s
 mirrors=%s
 definst=%s
 definst_items=%s
 lang=%s
 github_proxy=%s
-`, m.Zone, m.Mirrors, m.Definst, strings.Join(m.DefinstItems, ","), m.Lang, m.GithubProxy)
+autoscan=%s
+`, m.Zone, m.Mirrors, m.Definst, strings.Join(m.DefinstItems, ","), m.Lang, m.GithubProxy, m.Autoscan)
 }
 
 func saveMarkers(m markers) error {

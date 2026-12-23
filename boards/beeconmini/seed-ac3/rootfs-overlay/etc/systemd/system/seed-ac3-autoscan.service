@@ -1,0 +1,15 @@
+[Unit]
+Description=SEED AC3 registry mirror autoscan (latency reorder)
+After=network-online.target mnt-overlay.mount seed-ac3-markers.service
+Wants=network-online.target
+Before=seed-ac3-mirrors.service containerd.service docker.service
+RequiresMountsFor=/mnt/overlay
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/seed-ac3/panel8124 mirror-scan
+TimeoutStartSec=60s
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

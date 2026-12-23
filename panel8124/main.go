@@ -443,6 +443,8 @@ var logUnits = map[string]string{
 	"network": "NetworkManager.service", "dnsmasq": "dnsmasq.service",
 	"router": "seed-ac3-router.service", "rauc": "rauc.service",
 	"definst": "seed-ac3-definst.service", "markers": "seed-ac3-markers.service",
+	"autoscan": "seed-ac3-autoscan.service", "bootcheck": "seed-ac3-bootcheck.service",
+	"ttyd": "seed-ac3-ttyd.service",
 }
 
 func handleLogs(w http.ResponseWriter, r *http.Request) {
@@ -795,6 +797,7 @@ func handleMarkersPost(w http.ResponseWriter, r *http.Request) {
 	if m.Zone != "cn" && m.Zone != "global" ||
 		m.Mirrors != "cn" && m.Mirrors != "official" ||
 		m.Definst != "on" && m.Definst != "off" ||
+		m.Autoscan != "on" && m.Autoscan != "off" ||
 		m.Lang != "zh-CN" && m.Lang != "en" {
 		writeJSON(w, 400, map[string]string{"error": "标记取值非法"})
 		return
@@ -852,6 +855,12 @@ func main() {
 			return
 		case "boot-markers":
 			runBootMarkers()
+			return
+		case "mirror-scan":
+			runMirrorScanBoot()
+			return
+		case "boot-check":
+			runBootCheckCmd()
 			return
 		case "firstboot-install":
 			runFirstbootInstall(len(os.Args) > 2 && os.Args[2] == "--force")
@@ -912,6 +921,32 @@ func main() {
 	mux.HandleFunc("/api/definst", requireAuth(handleDefinstPost))
 	mux.HandleFunc("/api/ota/upload", requireAuth(handleOTAUpload))
 	mux.HandleFunc("/api/ota/install", requireAuth(handleOTAInstall))
+	mux.HandleFunc("/api/ota/check", requireAuth(handleOTACheck))
+	mux.HandleFunc("/api/ota/download", requireAuth(handleOTADownload))
+	mux.HandleFunc("/api/ha/versions", requireAuth(handleHAVersions))
+	mux.HandleFunc("/api/ha/job", requireAuth(handleHAJob))
+	mux.HandleFunc("/api/ha/core-update", requireAuth(handleHACoreUpdate))
+	mux.HandleFunc("/api/ha/supervisor-update", requireAuth(handleHASupervisorUpdate))
+	mux.HandleFunc("/api/ha/rollback", requireAuth(handleHARollback))
+	mux.HandleFunc("/api/ha/backups", requireAuth(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodPost {
+			handleHABackupCreate(w, r)
+		} else {
+			handleHABackupsGet(w, r)
+		}
+	}))
+	mux.HandleFunc("/api/ha/backups/download", requireAuth(handleHABackupDownload))
+	mux.HandleFunc("/api/ha/backups/delete", requireAuth(handleHABackupDelete))
+	mux.HandleFunc("/api/ha/backups/restore", requireAuth(handleHABackupRestore))
+	mux.HandleFunc("/api/mirrors/scan", requireAuth(handleMirrorScan))
+	mux.HandleFunc("/api/bootcheck", requireAuth(handleBootCheck))
+	mux.HandleFunc("/api/ttyd", requireAuth(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodPost {
+			handleTTYDPost(w, r)
+		} else {
+			handleTTYDGet(w, r)
+		}
+	}))
 
 	srv := &http.Server{Addr: listenAddr, Handler: mux, ReadHeaderTimeout: 10 * time.Second}
 	fmt.Println("seed-ac3 panel listening on", listenAddr, "state:", stateDir)

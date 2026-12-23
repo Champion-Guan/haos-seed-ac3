@@ -11,9 +11,11 @@
 # lang=zh-CN|en             8124 面板语言
 # github_proxy=             可选，GitHub 下载代理前缀，如 https://ghfast.top
 #                           留空为直连 github.com
+# autoscan=on|off           开机镜像测速选优（docker 启动前，45 秒超时）
 zone=cn
 mirrors=cn
 definst=on
 definst_items=hacs,xiaomi_miot,xiaomi_home,midea_ac_lan,haier
 lang=zh-CN
 github_proxy=
+autoscan=on

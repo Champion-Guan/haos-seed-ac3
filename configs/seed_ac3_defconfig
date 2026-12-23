@@ -141,3 +141,7 @@ BR2_PACKAGE_CONNTRACK_TOOLS=y
 # U-Boot NOT built/distributed: vendor U-Boot 2023.07 in SPI NOR.
 # BR2_TARGET_UBOOT is not set
 BR2_TAR_OPTIONS="--no-same-owner"
+# --- SEED AC3 dev3: ttyd 网页终端（默认关，面板开启）+ 运维工具精选 ---
+BR2_PACKAGE_TTYD=y
+BR2_PACKAGE_HTOP=y
+BR2_PACKAGE_NANO=y

@@ -1,0 +1,12 @@
+[Unit]
+Description=SEED AC3 boot self-check
+After=seed-ac3-panel.service haos-supervisor.service mnt-overlay.mount
+RequiresMountsFor=/mnt/overlay
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/seed-ac3/panel8124 boot-check
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

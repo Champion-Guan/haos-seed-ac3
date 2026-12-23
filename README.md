@@ -20,6 +20,11 @@ BeeconMini SEED AC3（MT7986A，2GB RAM，32GB eMMC，RTL8373 交换 + PoE），
 - 国内镜像预置：Docker Hub / ghcr / quay / gcr / pip 镜像源，可在面板切换回官方源
 - boot 分区标记文件（`seed-ac3.txt`）：改文件即可改区域、镜像源、首启自动装清单，免重编
 - 首启自动装清单：HACS 与常用国内集成（米家/美的/海尔等），可开关、可重试
+- HA 版本管理（8124「HA 版本」页）：Core/Supervisor 版本与更新、指定版本
+  升/降级、升级前自动备份（完整/部分）、备份下载/恢复、一键回滚到升级前
+- 开机镜像测速选优、OTA 在线检查（GitHub Releases + stable.json）、
+  开机自检、ttyd 网页终端（默认关，面板开启生成随机口令）
+- 与冬瓜HAOS 的逐项功能对齐清单见 [docs/FEATURE-PARITY.md](docs/FEATURE-PARITY.md)
 
 ## 支持机型
 
@@ -63,7 +68,7 @@ CI 矩阵加一行即可扩展。
 
 ## OTA
 
-Release 附带版本 JSON（仿官方 stable.json 结构），设备端可据此发现新版本；
+Release 附带版本 JSON（仿官方 stable.json 结构），8124 面板据此在线发现并下载新版本；
 升级包为 RAUC bundle，签名密钥只存在于维护者的 GitHub Secrets，
 仓库内只有公钥说明。见 [docs/ota.md](docs/ota.md)。
 

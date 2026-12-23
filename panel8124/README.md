@@ -66,3 +66,35 @@
 - 子命令：`panel8124 boot-markers` / `firstboot-install [--force]`
   （另有原 `gen-mirrors`）。冒烟可用环境变量
   PANEL_BOOT_DIR/PANEL_STATE_DIR/PANEL_HA_CONFIG_DIR 指向临时目录。
+
+## HA 版本管理（dev3 起）
+面板「HA 版本」页：Core/Supervisor/HAOS 当前版本与可用更新、
+Core 升级最新或指定版本升/降级、Supervisor 更新、升级前自动
+备份（full/partial 可选）、备份列表/下载/删除/恢复、一键回滚
+（恢复升级前备份 + 切回旧 Core）。写操作密码确认+前端确认，
+长操作异步执行、页面轮询进度。
+- 通道：面板以 root 在宿主运行，经 Supervisor 宿主 unix socket
+  `/run/supervisor/supervisor/host/supervisor.sock` 以 HTTP 调
+  Supervisor API（宿主 `ha` CLI 同通道，socket 权限即鉴权，
+  无 token）。源码 haversion.go。
+- 回滚记录存 `/mnt/overlay/seed-ac3-panel/ha-rollback.json`
+  （旧版本+备份 slug，先落盘再升级）。
+- 诚实边界：Core 降级受 Supervisor 与镜像仓库可用性限制，
+  目标镜像拉不到或被拦截时明确报错，不静默。真机未验证
+  （本机 mock Supervisor socket 冒烟通过）。
+
+## dev3 其他对齐项（extras.go）
+- 开机镜像测速选优：标记 `autoscan=on` 时 seed-ac3-autoscan
+  在 docker 启动前并发探测预置镜像站（45s 超时）按延迟重排
+  cn 顺序；面板镜像源页可手动测速/重排（应用需密码）。
+- OTA 自动发现：系统升级页查 GitHub Releases 的 stable.json
+  直链（避 API 限流，API 兜底），下载 .raucb 校验大小 +
+  rauc info 后走既有安装流程。仓库可用 PANEL_OTA_REPO 覆盖。
+- 开机自检：seed-ac3-bootcheck 逐项核对标记/镜像/网桥/驱动/
+  服务/磁盘等，落 bootcheck.json；面板系统页可实时重跑。
+- ttyd 网页终端（7681）：默认关。面板系统页开启时生成随机
+  口令（basic auth，用户 panel，cred 存 overlay 0600，口令
+  只显示一次），root shell；可重置口令/关闭。勿映射公网。
+- 子命令新增：`mirror-scan` / `boot-check`。冒烟可用
+  PANEL_SUPERVISOR_SOCK 指向 mock socket。
+- 功能对齐全表见 project/FEATURE-PARITY.md（仓库 docs/ 同名）。

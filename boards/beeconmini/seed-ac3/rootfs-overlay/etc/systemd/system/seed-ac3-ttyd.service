@@ -1,0 +1,14 @@
+[Unit]
+Description=SEED AC3 web terminal (ttyd, opt-in via 8124 panel)
+After=network.target mnt-overlay.mount
+RequiresMountsFor=/mnt/overlay
+ConditionPathExists=/mnt/overlay/seed-ac3-panel/ttyd-enabled
+
+[Service]
+Type=simple
+ExecStart=/usr/lib/seed-ac3/start-ttyd.sh
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

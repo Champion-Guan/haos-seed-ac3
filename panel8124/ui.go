@@ -56,7 +56,7 @@ pre{background:#0d1117;color:#c9d1d9;padding:14px;border-radius:10px;overflow:au
 <div id="appView" class="hidden">
 <nav id="tabs">
   <button data-t="overview" class="on">概览</button><button data-t="network">网络与路由</button>
-  <button data-t="docker">HA 与容器</button><button data-t="logs">日志</button>
+  <button data-t="docker">HA 与容器</button><button data-t="haversion">HA 版本</button><button data-t="logs">日志</button>
   <button data-t="mirrors">镜像源</button><button data-t="markers">标记与首装</button><button data-t="ota">系统升级</button>
   <button data-t="system">系统</button>
 </nav>
@@ -77,6 +77,34 @@ pre{background:#0d1117;color:#c9d1d9;padding:14px;border-radius:10px;overflow:au
   <a class="btn" style="text-decoration:none" id="haLink" target="_blank">打开 Home Assistant (8123)</a></div></div>
 </section>
 
+
+<section id="tab-haversion" class="hidden">
+  <div class="card"><h3>版本</h3><p class="muted" id="haVerMeta">加载中…</p>
+  <table id="haVerTbl"></table>
+  <div class="row mt"><button class="btn ghost" onclick="loadHAVersions()">刷新版本</button>
+  <button class="btn ghost" onclick="supUpdate()">更新 Supervisor 到最新</button></div>
+  <p class="muted">HAOS 系统本身走「系统升级」页的 OTA 包；这里管 Core 与 Supervisor。降级受 Supervisor 与镜像仓库可用性限制，失败会明确报错。</p></div>
+  <div class="card mt"><h3>Core 升级 / 降级</h3>
+  <label>目标版本（latest = 最新；填具体版本可升也可降，如 2026.11.3）</label>
+  <input id="coreVer" value="latest">
+  <label>升级前自动备份</label><select id="coreBackup">
+    <option value="full">完整备份（推荐）</option>
+    <option value="partial">部分备份（仅 HA 配置）</option>
+    <option value="none">不备份（回滚只能切版本）</option></select>
+  <label>管理员密码（确认）</label><input type="password" id="haPw">
+  <div class="row"><button class="btn" onclick="coreUpdate()">开始切换 Core</button>
+  <button class="btn danger" id="rollbackBtn" onclick="haRollback()">一键回滚到升级前</button></div>
+  <p class="muted" id="rollbackInfo"></p></div>
+  <div class="card mt"><h3>任务进度</h3><p class="muted" id="jobMeta">无任务</p>
+  <pre id="jobLog" class="hidden"></pre></div>
+  <div class="card mt"><h3>备份</h3>
+  <div class="row"><input id="bkName" placeholder="备份名（留空自动）" style="width:auto;flex:1;margin:0">
+  <select id="bkType" style="width:auto;margin:0"><option value="full">完整</option><option value="partial">部分（仅配置）</option></select>
+  <button class="btn" onclick="backupCreate()">新建备份</button>
+  <button class="btn ghost" onclick="loadBackups()">刷新列表</button></div>
+  <div style="overflow:auto"><table id="bkTbl" class="mt"></table></div>
+  <p class="muted" id="bkMsg"></p></div>
+</section>
 <section id="tab-logs" class="hidden">
   <div class="card"><div class="row">
     <select id="logUnit" style="width:auto;margin:0">
@@ -84,7 +112,7 @@ pre{background:#0d1117;color:#c9d1d9;padding:14px;border-radius:10px;overflow:au
       <option value="docker">Docker</option><option value="network">NetworkManager</option>
       <option value="dnsmasq">dnsmasq (DHCP)</option><option value="router">路由 nftables</option>
       <option value="rauc">RAUC 升级</option><option value="panel">本面板</option>
-      <option value="definst">首启自动装</option><option value="markers">Boot 标记</option></select>
+      <option value="definst">首启自动装</option><option value="markers">Boot 标记</option><option value="autoscan">镜像测速</option><option value="bootcheck">开机自检</option><option value="ttyd">网页终端</option></select>
     <button class="btn" onclick="loadLogs()">刷新日志</button></div>
   <pre id="logPre" class="mt">加载中…</pre></div>
 </section>
@@ -105,6 +133,11 @@ pre{background:#0d1117;color:#c9d1d9;padding:14px;border-radius:10px;overflow:au
   <div class="row"><button class="btn" onclick="saveMirrors('later')">保存（下次重启生效）</button>
   <button class="btn ghost" onclick="saveMirrors('now')">保存并立即应用（重启 Docker）</button></div>
   <p class="muted" id="mMsg"></p></div>
+  <div class="card mt"><h3>镜像测速选优</h3>
+  <p class="muted">并发探测预置镜像站延迟。开机自动测速由标记 autoscan 控制（docker 启动前，45 秒超时）；这里可手动测速，应用重排需密码确认，重启或立即应用后生效。</p>
+  <div class="row"><button class="btn ghost" onclick="scanMirrors(false)">只测速</button>
+  <button class="btn" onclick="scanMirrors(true)">测速并按延迟重排</button></div>
+  <table id="scanTbl" class="mt"></table><p class="muted" id="scanMsg"></p></div>
 </section>
 
 <section id="tab-markers" class="hidden">
@@ -118,6 +151,8 @@ pre{background:#0d1117;color:#c9d1d9;padding:14px;border-radius:10px;overflow:au
   <select id="mkDefinst"><option value="on">开（首启自动装清单）</option><option value="off">关</option></select>
   <label>自动装清单（来源均为公开 GitHub 仓库；涂鸦为 HA 内置集成无需装）</label>
   <div id="mkItems"></div>
+  <label>开机镜像测速 autoscan（docker 启动前测速重排镜像顺序）</label>
+  <select id="mkAutoscan"><option value="on">开</option><option value="off">关</option></select>
   <label>面板语言 lang</label><select id="mkLang"><option value="zh-CN">简体中文</option><option value="en">English</option></select>
   <label>GitHub 下载代理 github_proxy（可选，留空直连）</label>
   <input id="mkProxy" placeholder="https://ghfast.top">
@@ -140,6 +175,11 @@ pre{background:#0d1117;color:#c9d1d9;padding:14px;border-radius:10px;overflow:au
   <div class="row"><button class="btn" onclick="otaUpload()">上传并校验</button>
   <button class="btn danger hidden" id="otaInstallBtn" onclick="otaInstall()">确认安装升级</button></div>
   <pre id="otaLog" class="mt hidden"></pre></div>
+  <div class="card mt"><h3>在线检查更新（GitHub Releases）</h3>
+  <p class="muted">从项目 GitHub 仓库最新 Release 发现新版（stable.json 版本文件优先），下载 .raucb 并校验后，在上方确认安装。</p>
+  <div class="row"><button class="btn ghost" onclick="otaCheck()">检查更新</button>
+  <button class="btn hidden" id="otaDlBtn" onclick="otaDownload()">下载升级包</button></div>
+  <p class="muted" id="otaCheckMsg"></p></div>
 </section>
 
 <section id="tab-system" class="hidden">
@@ -151,6 +191,16 @@ pre{background:#0d1117;color:#c9d1d9;padding:14px;border-radius:10px;overflow:au
     <label>新密码（至少 8 位）</label><input type="password" id="newPw">
     <label>再次输入</label><input type="password" id="newPw2">
     <button class="btn" onclick="changePw()">修改密码</button><p class="muted" id="pwMsg"></p></div>
+  <div class="card mt"><h3>网页终端 ttyd（7681）</h3>
+  <p class="muted" id="ttydMeta">加载中…</p>
+  <p class="muted">默认关闭。开启后为 root shell，随机口令 basic auth，口令只显示一次。用完请关闭，勿映射公网。</p>
+  <div class="row"><button class="btn" onclick="ttydAct('enable')">开启并生成口令</button>
+  <button class="btn ghost" onclick="ttydAct('regen')">重置口令</button>
+  <button class="btn danger" onclick="ttydAct('disable')">关闭</button></div>
+  <p class="muted" id="ttydMsg"></p></div>
+  <div class="card mt"><h3>开机自检</h3>
+  <div class="row"><button class="btn ghost" onclick="loadBootCheck()">重新自检</button></div>
+  <table id="bootTbl" class="mt"></table><p class="muted" id="bootMeta"></p></div>
 </section>
 </main></div>
 
@@ -179,11 +229,14 @@ async function logout(){await api("/api/logout",{method:"POST"});location.reload
 $("pw").addEventListener("keydown",e=>{if(e.key==="Enter")doAuth()});
 document.querySelectorAll("#tabs button").forEach(b=>b.onclick=()=>{
   document.querySelectorAll("#tabs button").forEach(x=>x.classList.toggle("on",x===b));
-  ["overview","network","docker","logs","mirrors","markers","ota","system"].forEach(t=>
+  ["overview","network","docker","haversion","logs","mirrors","markers","ota","system"].forEach(t=>
     $("tab-"+t).classList.toggle("hidden",t!==b.dataset.t));
   if(b.dataset.t==="logs")loadLogs();if(b.dataset.t==="overview")loadStatus();
   if(b.dataset.t==="network")loadNetwork();if(b.dataset.t==="docker")loadDocker();
-  if(b.dataset.t==="markers")loadMarkers()});
+  if(b.dataset.t==="markers")loadMarkers();
+  if(b.dataset.t==="haversion"){loadHAVersions();loadBackups();pollJob()}
+  if(b.dataset.t==="mirrors")loadScan();
+  if(b.dataset.t==="system"){loadTTYD();loadBootCheck()}});
 function fmtUptime(s){const d=Math.floor(s/86400),h=Math.floor(s%86400/3600),m=Math.floor(s%3600/60);
   return (d?d+" 天 ":"")+h+" 小时 "+m+" 分"}
 async function loadStatus(){const {d}=await api("/api/status");
@@ -240,7 +293,7 @@ async function loadMarkers(){const {d}=await api("/api/markers");const m=d.marke
   $("mkPath").textContent="文件: "+d.path+"（来源: "+(m.source==="file"?"标记文件":"安全默认，文件缺失")+"）";
   $("mkWarn").textContent=(m.warnings||[]).join("；");
   $("mkZone").value=m.zone;$("mkMirrors").value=m.mirrors;$("mkDefinst").value=m.definst;
-  $("mkLang").value=m.lang;$("mkProxy").value=m.githubProxy||"";
+  $("mkLang").value=m.lang;$("mkProxy").value=m.githubProxy||"";$("mkAutoscan").value=m.autoscan||"off";
   const sel=new Set(m.definstItems||[]);
   $("mkItems").innerHTML=(d.catalog||[]).map(c=>
     '<label style="display:block;margin:4px 0"><input type="checkbox" class="mkItem" value="'+esc(c.id)+
@@ -258,7 +311,7 @@ async function loadMarkers(){const {d}=await api("/api/markers");const m=d.marke
 async function saveMarkers(){
   const body={zone:$("mkZone").value,mirrors:$("mkMirrors").value,definst:$("mkDefinst").value,
     definstItems:[...document.querySelectorAll(".mkItem:checked")].map(x=>x.value),
-    lang:$("mkLang").value,githubProxy:$("mkProxy").value.trim(),password:$("mkPw").value};
+    lang:$("mkLang").value,githubProxy:$("mkProxy").value.trim(),autoscan:$("mkAutoscan").value,password:$("mkPw").value};
   const {ok,d}=await api("/api/markers",{method:"POST",headers:{"Content-Type":"application/json"},
     body:JSON.stringify(body)});
   $("mkMsg").textContent=ok?d.message:(d.error||"失败");if(ok)loadMarkers()}
@@ -290,5 +343,102 @@ async function changePw(){const {ok,d}=await api("/api/password",{method:"POST",
   headers:{"Content-Type":"application/json"},
   body:JSON.stringify({Old:$("oldPw").value,New:$("newPw").value,Confirm:$("newPw2").value})});
   $("pwMsg").textContent=ok?d.message:(d.error||"失败")}
+let jobTimer=null;
+async function pollJob(){const {d}=await api("/api/ha/job");const j=d.job;
+  if(!j){$("jobMeta").textContent="无任务";return}
+  $("jobMeta").textContent=j.kind+" · "+j.stage+" · 状态 "+j.status+" · 开始 "+j.startedAt+(j.finishedAt?" · 结束 "+j.finishedAt:"")+(j.error?" · "+j.error:"");
+  $("jobLog").classList.remove("hidden");$("jobLog").textContent=(j.log||[]).join("\n");
+  if(j.status==="running"){clearTimeout(jobTimer);jobTimer=setTimeout(pollJob,3000)}
+  else{loadHAVersions();loadBackups()}}
+async function loadHAVersions(){const {d}=await api("/api/ha/versions");
+  if(!d.supervisorReachable){$("haVerMeta").textContent="Supervisor 不可达: "+(d.error||"");$("haVerTbl").innerHTML="";return}
+  $("haVerMeta").textContent="经 Supervisor 本地 socket 读取";
+  const row=(n,v)=>"<tr><td>"+n+"</td><td>"+esc(v.version||"?")+"</td><td>"+esc(v.versionLatest||"—")+"</td><td>"+
+    (v.updateAvailable?'<span class="tag bad">有更新</span>':'<span class="tag ok">已最新</span>')+"</td></tr>";
+  $("haVerTbl").innerHTML="<tr><th>组件</th><th>当前</th><th>最新</th><th>状态</th></tr>"+
+    row("Home Assistant Core",d.core||{})+row("Supervisor",d.supervisor||{})+row("HAOS 系统",d.os||{});
+  const rb=d.rollback;
+  $("rollbackInfo").textContent=rb?("回滚点: Core "+rb.fromVersion+" → "+rb.toVersion+"，备份 "+(rb.backupSlug||"无")+"（"+rb.at+"，"+rb.status+"）"):"尚无回滚记录（通过面板升级 Core 后自动记录）";
+  $("rollbackBtn").disabled=!rb}
+async function coreUpdate(){const v=$("coreVer").value.trim()||"latest";
+  if(!confirm("确认把 Core 切换到 "+v+"？将先按选择备份，期间 HA 重启。"))return;
+  const {ok,d}=await api("/api/ha/core-update",{method:"POST",headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({version:v,backup:$("coreBackup").value,password:$("haPw").value})});
+  alert(ok?d.message:(d.error||"失败"));pollJob()}
+async function supUpdate(){if(!confirm("确认更新 Supervisor 到最新？"))return;
+  const pw=prompt("请输入管理员密码确认:");if(pw===null)return;
+  const {ok,d}=await api("/api/ha/supervisor-update",{method:"POST",headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({version:"latest",password:pw})});
+  alert(ok?d.message:(d.error||"失败"));pollJob()}
+async function haRollback(){if(!confirm("确认一键回滚？将恢复升级前备份并把 Core 切回旧版本，HA 会重启。"))return;
+  const {ok,d}=await api("/api/ha/rollback",{method:"POST",headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({password:$("haPw").value})});
+  alert(ok?d.message:(d.error||"失败"));pollJob()}
+async function loadBackups(){const {ok,d}=await api("/api/ha/backups");
+  if(!ok){$("bkMsg").textContent=d.error||"读取备份失败";return}
+  const bs=d.backups||[];
+  $("bkTbl").innerHTML="<tr><th>名称</th><th>日期</th><th>类型</th><th>大小</th><th>slug</th><th>操作</th></tr>"+
+   (bs.length?bs.map(b=>"<tr><td>"+esc(b.name)+"</td><td>"+esc(b.date)+"</td><td>"+esc(b.type||"")+"</td><td>"+
+     (b.size?esc(b.size)+" MB":"—")+"</td><td>"+esc(b.slug)+"</td><td>"+
+     '<a href="/api/ha/backups/download?slug='+encodeURIComponent(b.slug)+'">下载</a> '+
+     '<a href="#" onclick="backupRestore(\''+esc(b.slug)+'\',\''+esc(b.type||"full")+'\');return false">恢复</a> '+
+     '<a href="#" onclick="backupDelete(\''+esc(b.slug)+'\');return false">删除</a></td></tr>').join("")
+    :'<tr><td colspan="6" class="muted">暂无备份</td></tr>')}
+async function backupCreate(){const {ok,d}=await api("/api/ha/backups",{method:"POST",
+  headers:{"Content-Type":"application/json"},
+  body:JSON.stringify({name:$("bkName").value.trim(),type:$("bkType").value,password:$("haPw").value})});
+  $("bkMsg").textContent=ok?d.message:(d.error||"失败");pollJob()}
+async function backupRestore(slug,type){
+  if(!confirm("确认恢复备份 "+slug+"？当前 HA 配置将被覆盖，HA 会重启。"))return;
+  const pw=prompt("请输入管理员密码确认:");if(pw===null)return;
+  const {ok,d}=await api("/api/ha/backups/restore",{method:"POST",headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({slug:slug,type:type==="partial"?"partial":"full",password:pw})});
+  alert(ok?d.message:(d.error||"失败"));pollJob()}
+async function backupDelete(slug){if(!confirm("确认删除备份 "+slug+"？不可恢复。"))return;
+  const pw=prompt("请输入管理员密码确认:");if(pw===null)return;
+  const {ok,d}=await api("/api/ha/backups/delete",{method:"POST",headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({slug:slug,password:pw})});
+  alert(ok?d.message:(d.error||"失败"));loadBackups()}
+async function scanMirrors(apply){let pw="";
+  if(apply){pw=prompt("应用重排需管理员密码:");if(pw===null)return}
+  $("scanMsg").textContent="测速中…";
+  const {ok,d}=await api("/api/mirrors/scan",{method:"POST",headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({apply:apply,password:pw})});
+  if(!ok){$("scanMsg").textContent=d.error||"失败";return}
+  renderScan(d.scan);if(apply)loadMirrors()}
+async function loadScan(){const {d}=await api("/api/mirrors/scan");if(d.scan)renderScan(d.scan)}
+function renderScan(sc){if(!sc)return;
+  let html="<tr><th>组</th><th>镜像站</th><th>延迟</th></tr>";
+  for(const g of ["docker","ghcr","quay","gcr"]){(sc.groups[g]||[]).forEach((p,i)=>{
+    html+="<tr><td>"+(i===0?g:"")+"</td><td>"+esc(p.url)+"</td><td>"+
+      (p.ms<0?'<span class="tag bad">不可达</span>':p.ms+" ms")+"</td></tr>"})}
+  $("scanTbl").innerHTML=html;
+  $("scanMsg").textContent="测速于 "+sc.at+(sc.note?" · "+sc.note:"")}
+async function otaCheck(){$("otaCheckMsg").textContent="查询中…";
+  const {ok,d}=await api("/api/ota/check");
+  if(!ok){$("otaCheckMsg").textContent=d.error||"查询失败";return}
+  $("otaCheckMsg").textContent="当前 "+d.current+" · 最新 "+d.latest.version+"（"+d.latest.asset+"）"+
+    (d.updateAvailable?" · 有新版本可下载":" · 已是最新");
+  $("otaDlBtn").classList.toggle("hidden",!d.updateAvailable)}
+async function otaDownload(){const pw=$("otaPw").value;
+  if(!pw){alert("先在上方填管理员密码");return}
+  const {ok,d}=await api("/api/ota/download",{method:"POST",headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({password:pw})});
+  $("otaCheckMsg").textContent=ok?"下载已开始，进度见 HA 版本页任务区；完成后在上方确认安装":(d.error||"失败");
+  if(ok){otaName="";pollJob()}}
+async function loadTTYD(){const {d}=await api("/api/ttyd");
+  $("ttydMeta").textContent=d.installed?("状态: "+(d.enabled?"已开启（7681）":"已关闭")):"镜像未包含 ttyd"}
+async function ttydAct(action){
+  if(action==="enable"&&!confirm("开启网页终端？这是 root shell，仅限局域网，用完请关闭。"))return;
+  const pw=prompt("请输入管理员密码确认:");if(pw===null)return;
+  const {ok,d}=await api("/api/ttyd",{method:"POST",headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({action:action,password:pw})});
+  $("ttydMsg").textContent=ok?(d.message+(d.password?" 用户名 "+d.user+" 口令 "+d.password+" 地址 http://"+location.hostname+":7681/":"")):(d.error||"失败");
+  loadTTYD()}
+async function loadBootCheck(){const {d}=await api("/api/bootcheck");
+  $("bootMeta").textContent="自检于 "+d.at+" · 总体 "+(d.ok?"正常":"有异常项");
+  $("bootTbl").innerHTML="<tr><th>项目</th><th>状态</th><th>详情</th></tr>"+
+   (d.items||[]).map(i=>"<tr><td>"+esc(i.name)+'</td><td><span class="tag '+(i.ok?"ok":"bad")+'">'+
+    (i.ok?"正常":"异常")+"</span></td><td>"+esc(i.detail)+"</td></tr>").join("")}
 init();
 </script></body></html>`
