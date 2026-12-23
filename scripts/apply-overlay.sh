@@ -16,8 +16,8 @@ find "$EXT/board" -name "*.sh" -exec chmod +x {} +
 for d in "$EXT"/board/*/seed-ac3/rootfs-overlay/etc/systemd/system; do
   [ -d "$d" ] || continue
   mkdir -p "$d/multi-user.target.wants"
-  for s in dnsmasq seed-ac3-router seed-ac3-panel seed-ac3-mirrors seed-ac3-markers seed-ac3-definst; do
-    ln -sf "../$s.service" "$d/multi-user.target.wants/$s.service"
+  for s in dnsmasq seed-ac3-router seed-ac3-panel seed-ac3-mirrors seed-ac3-markers seed-ac3-definst seed-ac3-autoscan seed-ac3-bootcheck; do
+    [ -f "$d/$s.service" ] && ln -sf "../$s.service" "$d/multi-user.target.wants/$s.service"
   done
 done
 

@@ -2,6 +2,8 @@
 # 本地构建：checkout 官方 HAOS 锁定版本 → 应用增量层 → 官方 Docker 构建。
 # 用法: build.sh [board]   默认 seed-ac3（defconfig 名 seed_ac3）
 set -eu
+# CI 诊断：打印每条命令，失败时能定位到具体命令
+[ -n "${CI:-}" ] && set -x
 REPO=$(cd "$(dirname "$0")/.." && pwd)
 BOARD=${1:-seed-ac3}
 DEFCONFIG=$(echo "$BOARD" | tr '-' '_')
