@@ -1,0 +1,27 @@
+# 密钥与证书：永不入库（RAUC 私钥走 GitHub Secrets）
+*.pem
+*.key
+rauc-keys/
+secrets/
+
+# 构建产物与上游源码
+out/
+work/
+operating-system/
+*.img
+*.img.xz
+*.raucb
+*.dtb
+*.ko
+
+# 面板二进制（构建时生成）
+panel8124/panel8124-arm64
+boards/**/rootfs-overlay/usr/lib/seed-ac3/panel8124
+
+# 备份与杂项
+*.bak*
+*-bak
+.DS_Store
+
+__pycache__/
+*.pyc
