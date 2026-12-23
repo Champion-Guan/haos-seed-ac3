@@ -132,7 +132,7 @@ latest+自动备份+回滚记录、一键回滚（恢复+切回）、备份列�
 | 自有 CLI 群（wgcfg/wgver 等） | ✅ dev5 独立 CLI `seed-ac3`（/usr/bin，面板二进制 cli 子命令同源逻辑）：status/network/containers/addons/mirrors/doh/proxy/bluetooth/ap/ota-check/logs | dev5 |
 | redis/nfs-server/crond/ntpd 预装 | 🚫 不预装：HA 加载项商店有对应服务，按需装；系统层只留必需 | 瘦镜像原则 |
 | 蓝牙/无线配网工具 | 🟡 dev5：蓝牙状态页（无板载，USB 路径）+ 自写配网中心（见下行） | — |
-| BeeconMini 官方配网中心（AC/AP 配网） | 🟡 dev5 自写可达范围：面板「配网中心」LAN 设备/疑似 AP 发现（DHCP+ARP）、AP 登记、WiFi 模板保存/导出、跳转 AP 管理页。**SSID/密码自动下发依赖官方专有 AC/AP 协议，做不了**（不复制官方代码）；官方包解包分析被本机执行风险检查拦截，报告 beeconmini-analysis/REPORT.md，待用户放行再分析 | 边界明示 |
+| BeeconMini 官方配网中心（AC/AP 配网） | 🟡 dev5+dev6 自写可达范围：LAN 设备/疑似 AP 发现（DHCP+ARP）、AP 登记/分组（模板按组关联）、WiFi 模板双频+主/访客/IoT 三 SSID（IoT 隐藏、配网窗口默认 15 分钟）保存/导出、终端列表/备注/在线状态、网络诊断（网关/互联网/DNS/地址冲突/HA 分级）、固件仓库登记（只登记不下发）、PoE/温度/风扇状态（待真机）、跳转 AP 管理页、CLI 同源（ap/terminals/diag/poe）。官方包已沙箱解包分析（beeconmini-analysis/REPORT.md）：下发走 CSDP 专有协议，**SSID/密码/射频自动下发、信道优化、漫游策略、AP 自动升级做不了**（不复制官方代码），面板明示 | 边界明示，dev6 已构建（真机未验） |
 
 ## 9. 硬件兼容扩展
 
@@ -201,3 +201,27 @@ dev5 条目），dev0-4 保留。真机全未验证，刷机闸门不变。
 剩余未做：CI workflows 启用（用户手动）、外置驱动包真机
 验证、v4l2loopback/RF（无需求）、官方配网自动下发（协议
 边界）、容器删除/镜像管理（归 Supervisor）。
+
+## 14. dev6 配网中心可补项（已构建，真机未验）
+
+依据官方包沙箱解包报告（CSDP 专有下发不做）：WiFi 模板扩
+双频信道/功率/频宽 + 主/访客/IoT 三 SSID（加密/隐藏、IoT
+配网窗口默认 15 分钟，密码 0600 落盘不回显、导出 JSON）｜
+AP 分组 CRUD/改名跟随归组/删组回默认、分组模板关联｜终端
+列表（DHCP+ARP、在线状态、备注持久化）｜网络诊断页
+（网关/互联网/DNS/LAN/地址冲突/WiFi 说明/HA，分级展示）｜
+固件仓库登记（型号/版本/文件/SHA256 校验，只登记不下发）｜
+PoE/温度/风扇状态（thermal/hwmon/网口 carrier，PoE 每口
+功率待真机）｜CLI ap/terminals/diag/poe 同源。
+状态：2026-12-24 用户放行构建树后完成编译冒烟（vet+设密/
+分组三 SSID/密码不回显/终端备注/固件 SHA 校验/诊断/CLI）、
+dev6 增量重编 rc=0、解包核查（GPT 8 分区、boot 标记出厂值
+不变、rootfs 面板 md5 6269340b… 与 panel8124-arm64 一致、
+VERSION_ID=19.0.dev6、14 个 seed-ac3 服务、data.ext4 未重编）、
+SHA256SUMS-dev6.txt/stable-dev6.json 生成，源码同步 GitHub。
+产物 finished-image/out/haos_seed-ac3-19.0.dev6.img
+1,002,459,136B md5 8ac47a3b57a1f96865aeecd9b3c0dd94；
+.img.xz 322,462,376B md5 56821673a34818ce673f256a5a6b65dc；
+.raucb 162,093,908B md5 92267f2d47b947550f347ca5672523a8
+（rauc info 验签通过，compatible haos-seed-ac3，
+Version 19.0.dev6）。dev0-5 保留。真机全未验证，刷机闸门不变。

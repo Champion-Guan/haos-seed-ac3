@@ -970,6 +970,14 @@ func main() {
 		}
 	}))
 	mux.HandleFunc("/api/apcenter/export", requireAuth(handleAPCenterExport))
+	mux.HandleFunc("/api/apcenter/v2", requireAuth(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodPost {
+			handleAPCenterV2Post(w, r)
+		} else {
+			handleAPCenterV2Get(w, r)
+		}
+	}))
+	mux.HandleFunc("/api/netdiag", requireAuth(handleNetDiag))
 	mux.HandleFunc("/api/logs", requireAuth(handleLogs))
 	mux.HandleFunc("/api/mirrors", requireAuth(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == http.MethodPost {

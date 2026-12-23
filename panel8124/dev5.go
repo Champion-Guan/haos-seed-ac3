@@ -432,12 +432,15 @@ func runApplyProxy() {
 // ---------- 配网中心（自写可达范围） ----------
 
 type apRecord struct {
-	Name string `json:"name"`
-	IP   string `json:"ip"`
-	MAC  string `json:"mac,omitempty"`
-	Note string `json:"note,omitempty"`
+	Name  string `json:"name"`
+	IP    string `json:"ip"`
+	MAC   string `json:"mac,omitempty"`
+	Note  string `json:"note,omitempty"`
+	Group string `json:"group,omitempty"` // dev6：所属分组名，空=默认分组
 }
 
+// dev6 扩：双频参数 + 主/访客/IoT 三 SSID（对齐官方配网模型
+// 的可见参数面；自动下发走 CSDP 专有协议，仍做不了）。
 type wifiProfile struct {
 	SSID       string `json:"ssid"`
 	Password   string `json:"password,omitempty"` // 仅落盘 0600，API 不回显明文
@@ -445,11 +448,35 @@ type wifiProfile struct {
 	Band       string `json:"band"`               // 2.4|5|dual
 	Channel    string `json:"channel,omitempty"`
 	Hidden     bool   `json:"hidden"`
+	// 双频射频参数（模板值，手工填入 AP）
+	Ch24  string `json:"ch24,omitempty"`
+	Pow24 string `json:"pow24,omitempty"`
+	Bw24  string `json:"bw24,omitempty"` // 20|40
+	Ch5   string `json:"ch5,omitempty"`
+	Pow5  string `json:"pow5,omitempty"`
+	Bw5   string `json:"bw5,omitempty"` // 20|40|80|160
+	// 访客 SSID
+	GuestEnabled    bool   `json:"guestEnabled"`
+	GuestSSID       string `json:"guestSsid,omitempty"`
+	GuestPassword   string `json:"guestPassword,omitempty"`
+	GuestEncryption string `json:"guestEncryption,omitempty"`
+	GuestHidden     bool   `json:"guestHidden"`
+	// IoT SSID（默认隐藏；配网模式开启后自动关闭分钟数）
+	IoTEnabled       bool   `json:"iotEnabled"`
+	IoTSSID          string `json:"iotSsid,omitempty"`
+	IoTPassword      string `json:"iotPassword,omitempty"`
+	IoTEncryption    string `json:"iotEncryption,omitempty"`
+	IoTHidden        bool   `json:"iotHidden"`
+	IoTPairingWindow int    `json:"iotPairingWindow,omitempty"` // 分钟，默认 15
 }
 
 type apCenterState struct {
 	APs     []apRecord  `json:"aps"`
 	Profile wifiProfile `json:"profile"`
+	// dev6
+	Groups        []apGroup         `json:"groups,omitempty"`
+	TerminalNotes map[string]string `json:"terminalNotes,omitempty"` // MAC -> 备注
+	Firmware      []fwRecord        `json:"firmware,omitempty"`
 }
 
 func apCenterPath() string { return filepath.Join(stateDir, "ap-center.json") }
@@ -520,11 +547,12 @@ const apCenterBoundary = "自写配网中心：可发现 LAN 内设备/疑似 AP
 
 func handleAPCenterGet(w http.ResponseWriter, r *http.Request) {
 	s := loadAPCenter()
-	prof := s.Profile
-	prof.Password = "" // 不回显
+	prof := stripProfilePasswords(s.Profile)
 	writeJSON(w, 200, map[string]any{
 		"aps": s.APs, "profile": prof, "passwordSet": s.Profile.Password != "",
-		"discovered": discoverLANDevices(), "boundary": apCenterBoundary,
+		"guestPasswordSet": s.Profile.GuestPassword != "",
+		"iotPasswordSet":   s.Profile.IoTPassword != "",
+		"discovered":       discoverLANDevices(), "boundary": apCenterBoundary,
 	})
 }
 
@@ -543,16 +571,19 @@ func handleAPCenterPost(w http.ResponseWriter, r *http.Request) {
 	switch req.Action {
 	case "save-profile":
 		p := req.Profile
-		if len(p.SSID) == 0 || len(p.SSID) > 32 {
-			writeJSON(w, 400, map[string]string{"error": "SSID 须为 1–32 字符"})
-			return
-		}
-		if p.Encryption != "open" && p.Password != "" && (len(p.Password) < 8 || len(p.Password) > 63) {
-			writeJSON(w, 400, map[string]string{"error": "WiFi 密码须为 8–63 字符"})
-			return
-		}
+		// 留空不改已存密码（主/访客/IoT）
 		if p.Password == "" {
-			p.Password = s.Profile.Password // 留空不改
+			p.Password = s.Profile.Password
+		}
+		if p.GuestPassword == "" {
+			p.GuestPassword = s.Profile.GuestPassword
+		}
+		if p.IoTPassword == "" {
+			p.IoTPassword = s.Profile.IoTPassword
+		}
+		if msg := validateWifiProfile(&p); msg != "" {
+			writeJSON(w, 400, map[string]string{"error": msg})
+			return
 		}
 		s.Profile = p
 	case "add-ap":
@@ -602,7 +633,8 @@ func handleAPCenterExport(w http.ResponseWriter, r *http.Request) {
 	s := loadAPCenter()
 	w.Header().Set("Content-Disposition", "attachment; filename=seed-ac3-wifi-profile.json")
 	writeJSON(w, 200, map[string]any{"profile": s.Profile, "aps": s.APs,
-		"note": "手工填入各 AP 管理页；自动下发依赖官方协议，本面板做不了。"})
+		"groups": s.Groups, "firmware": s.Firmware,
+		"note": "手工填入各 AP 管理页；自动下发依赖官方 CSDP 专有协议，本面板做不了。"})
 }
 
 // ---------- 独立 CLI：seed-ac3（与面板同源逻辑） ----------
@@ -623,7 +655,10 @@ func runCLI(args []string) int {
   doh               DoH 状态（on|off [alidns|dnspod]）
   proxy             系统代理状态
   bluetooth         蓝牙状态（无板载，USB 适配器路径）
-  ap                配网中心：发现设备/登记 AP/WiFi 模板（不含密码）
+  ap                配网中心：发现/登记 AP/分组/固件登记/WiFi 模板（不含密码）
+  terminals         LAN 终端列表（备注/在线状态）
+  diag              网络诊断（网关/互联网/DNS/冲突/HA）
+  poe               PoE 网口与温度/风扇状态（待真机验证）
   ota-check         在线检查 OTA 更新（只查不装）
   logs [unit]       系统日志（默认全部，200 行）`)
 		return 0
@@ -754,8 +789,21 @@ func runCLI(args []string) int {
 		fmt.Printf("WiFi 模板: SSID=%q 加密=%s 频段=%s（密码已%s）\n",
 			s.Profile.SSID, s.Profile.Encryption, s.Profile.Band,
 			map[bool]string{true: "设置", false: "未设置"}[s.Profile.Password != ""])
+		if s.Profile.GuestEnabled {
+			fmt.Printf("访客 SSID: %q 隐藏=%v\n", s.Profile.GuestSSID, s.Profile.GuestHidden)
+		}
+		if s.Profile.IoTEnabled {
+			fmt.Printf("IoT SSID: %q 隐藏=%v 配网窗口=%d分钟\n",
+				s.Profile.IoTSSID, s.Profile.IoTHidden, s.Profile.IoTPairingWindow)
+		}
+		for _, g := range s.Groups {
+			fmt.Printf("分组: %s 模板SSID=%q %s\n", g.Name, g.Profile.SSID, g.Note)
+		}
 		for _, a := range s.APs {
-			fmt.Printf("登记 AP: %s %s %s\n", a.Name, a.IP, a.Note)
+			fmt.Printf("登记 AP: %s %s 组=%s %s\n", a.Name, a.IP, a.Group, a.Note)
+		}
+		for _, f := range s.Firmware {
+			fmt.Printf("固件登记: %s %s %s（只登记不下发）\n", f.Model, f.Version, f.File)
 		}
 		for _, d := range discoverLANDevices() {
 			mark := ""
@@ -764,6 +812,22 @@ func runCLI(args []string) int {
 			}
 			fmt.Printf("发现: %s %s %s%s\n", d["ip"], d["mac"], d["name"], mark)
 		}
+		return 0
+	case "terminals":
+		s := loadAPCenter()
+		for _, t := range terminalList(s) {
+			fmt.Printf("%s\t%s\t%s\t在线=%v\t备注=%s\n",
+				t["ip"], t["mac"], t["name"], t["online"], t["note"])
+		}
+		return 0
+	case "diag":
+		for _, it := range runNetDiag() {
+			fmt.Printf("[%s] %s: %s\n", it.Level, it.Name, it.Detail)
+		}
+		return 0
+	case "poe":
+		b, _ := json.MarshalIndent(poeTempStatus(), "", "  ")
+		fmt.Println(string(b))
 		return 0
 	case "ota-check":
 		rel, err := checkOTARelease()

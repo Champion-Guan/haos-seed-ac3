@@ -151,9 +151,36 @@ pre{background:#0d1117;color:#c9d1d9;padding:14px;border-radius:10px;overflow:au
   <label>加密</label><select id="wifiEnc"><option value="wpa2wpa3">WPA2/WPA3</option><option value="wpa2">WPA2</option><option value="wpa3">WPA3</option><option value="open">开放</option></select>
   <label>频段</label><select id="wifiBand"><option value="dual">双频</option><option value="2.4">2.4GHz</option><option value="5">5GHz</option></select>
   <label>信道（留空自动）</label><input id="wifiCh">
+  <label>2.4G 信道/功率/频宽</label><input id="wifiCh24" placeholder="信道"><input id="wifiPow24" placeholder="功率 如 20dBm/高">
+  <select id="wifiBw24"><option value="">频宽自动</option><option>20</option><option>40</option></select>
+  <label>5G 信道/功率/频宽</label><input id="wifiCh5" placeholder="信道"><input id="wifiPow5" placeholder="功率">
+  <select id="wifiBw5"><option value="">频宽自动</option><option>20</option><option>40</option><option>80</option><option>160</option></select>
+  <label>访客 SSID（启用填 SSID，密码留空不改）</label><input id="wifiGuestSsid"><input type="password" id="wifiGuestPw" placeholder="访客密码">
+  <label>IoT SSID（默认隐藏，配网窗口分钟）</label><input id="wifiIotSsid"><input type="password" id="wifiIotPw" placeholder="IoT 密码">
+  <input id="wifiIotWin" placeholder="配网窗口分钟，默认15">
   <div class="row"><button class="btn" onclick="wifiSave()">保存模板</button>
   <button class="btn ghost" onclick="wifiExport()">导出配置 JSON（含密码）</button></div>
-  <p class="muted">保存后请在各 AP 管理页手工填入；自动下发依赖官方专有协议，本面板做不了。</p></div>
+  <p class="muted">保存后请在各 AP 管理页手工填入；自动下发依赖官方 CSDP 专有协议，本面板做不了。</p></div>
+  <div class="card mt"><h3>AP 分组（模板按组关联）</h3>
+  <div style="overflow:auto"><table id="apGroupTbl"></table></div>
+  <label>分组名</label><input id="grpName"><label>分组模板 SSID（留空不设模板）</label><input id="grpSsid">
+  <label>分组模板密码（留空不改）</label><input type="password" id="grpPw">
+  <div class="row"><button class="btn" onclick="grpSave()">保存分组</button></div>
+  <p class="muted">登记 AP 时在上方备注外可用 CLI/接口归组；分组模板随导出 JSON 一起导出，手工填入该组 AP。</p></div>
+  <div class="card mt"><h3>终端列表</h3>
+  <div style="overflow:auto"><table id="termTbl"></table></div></div>
+  <div class="card mt"><h3>网络诊断</h3>
+  <div class="row"><button class="btn" onclick="runDiag()">运行诊断</button></div>
+  <div style="overflow:auto"><table id="diagTbl"></table></div>
+  <p class="muted" id="diagNote"></p></div>
+  <div class="card mt"><h3>AP 固件仓库登记（只登记不下发）</h3>
+  <div style="overflow:auto"><table id="fwTbl"></table></div>
+  <label>型号</label><input id="fwModel"><label>版本</label><input id="fwVer">
+  <label>文件名</label><input id="fwFile"><label>SHA256（可选）</label><input id="fwSha">
+  <div class="row"><button class="btn" onclick="fwAdd()">登记固件</button></div>
+  <p class="muted">自动升级下发走官方 CSDP 专有协议，做不了；此处仅登记版本与校验和，升级请在 AP 管理页手工进行。</p></div>
+  <div class="card mt"><h3>PoE / 温度 / 风扇</h3><p class="muted" id="poeNote"></p>
+  <div style="overflow:auto"><table id="poeTbl"></table></div></div>
 </section>
 <section id="tab-advanced" class="hidden">
   <div class="card"><h3>蓝牙</h3><p class="muted" id="btMeta">加载中…</p><table id="btTbl"></table>
@@ -399,14 +426,60 @@ async function loadAPCenter(){const {d}=await api("/api/apcenter");$("apBoundary
    ((d.aps||[]).length?d.aps.map(a=>"<tr><td>"+esc(a.name)+"</td><td>"+esc(a.ip)+"</td><td>"+esc(a.note)+'</td><td><a target="_blank" href="http://'+esc(a.ip)+'/">管理页</a> <button class="btn ghost" onclick="apRemove(\''+esc(a.ip)+'\')">删除</button></td></tr>').join("")
     :'<tr><td colspan="4" class="muted">未登记</td></tr>');
   const p=d.profile;$("wifiSsid").value=p.ssid||"";$("wifiEnc").value=p.encryption||"wpa2wpa3";
-  $("wifiBand").value=p.band||"dual";$("wifiCh").value=p.channel||""}
+  $("wifiBand").value=p.band||"dual";$("wifiCh").value=p.channel||"";
+  $("wifiCh24").value=p.ch24||"";$("wifiPow24").value=p.pow24||"";$("wifiBw24").value=p.bw24||"";
+  $("wifiCh5").value=p.ch5||"";$("wifiPow5").value=p.pow5||"";$("wifiBw5").value=p.bw5||"";
+  $("wifiGuestSsid").value=p.guestEnabled?(p.guestSsid||""):"";
+  $("wifiIotSsid").value=p.iotEnabled?(p.iotSsid||""):"";
+  $("wifiIotWin").value=p.iotPairingWindow||15;
+  loadAPCenterV2()}
+async function loadAPCenterV2(){const {d}=await api("/api/apcenter/v2");
+  $("apGroupTbl").innerHTML="<tr><th>分组</th><th>模板SSID</th><th>备注</th><th></th></tr>"+
+   ((d.groups||[]).length?d.groups.map(g=>"<tr><td>"+esc(g.name)+"</td><td>"+esc(g.profile.ssid)+"</td><td>"+esc(g.note)+
+    '</td><td><button class="btn ghost" onclick="grpRemove(\''+esc(g.name)+'\')">删除</button></td></tr>').join("")
+    :'<tr><td colspan="4" class="muted">未建分组（默认分组）</td></tr>');
+  $("termTbl").innerHTML="<tr><th>IP</th><th>主机名</th><th>MAC</th><th>在线</th><th>备注</th><th></th></tr>"+
+   ((d.terminals||[]).length?d.terminals.map(t=>"<tr><td>"+esc(t.ip)+"</td><td>"+esc(t.name)+"</td><td>"+esc(t.mac)+
+    "</td><td>"+(t.online?"在线":"-")+"</td><td>"+esc(t.note)+
+    '</td><td><button class="btn ghost" onclick="termNote(\''+esc(t.mac)+'\')">备注</button></td></tr>').join("")
+    :'<tr><td colspan="6" class="muted">暂无终端</td></tr>');
+  $("fwTbl").innerHTML="<tr><th>型号</th><th>版本</th><th>文件</th><th>登记时间</th><th></th></tr>"+
+   ((d.firmware||[]).length?d.firmware.map(f=>"<tr><td>"+esc(f.model)+"</td><td>"+esc(f.version)+"</td><td>"+esc(f.file)+
+    "</td><td>"+esc(f.addedAt)+'</td><td><button class="btn ghost" onclick="fwRemove(\''+esc(f.model)+'\',\''+esc(f.version)+'\')">删除</button></td></tr>').join("")
+    :'<tr><td colspan="5" class="muted">未登记</td></tr>');
+  const pt=d.poeTemp||{};$("poeNote").textContent=pt.poeNote||"";
+  $("poeTbl").innerHTML="<tr><th>项</th><th>值</th></tr>"+
+   (pt.temperatures||[]).map(t=>"<tr><td>温度 "+esc(t.zone)+"</td><td>"+t.celsius.toFixed(1)+"°C</td></tr>").join("")+
+   (pt.fans||[]).map(f=>"<tr><td>风扇 "+esc(f.hwmon)+"</td><td>"+esc(f.rpm)+" rpm</td></tr>").join("")+
+   (pt.ports||[]).map(p=>"<tr><td>网口 "+esc(p.name)+"</td><td>carrier="+esc(p.carrier)+" speed="+esc(p.speed)+"</td></tr>").join("")}
+async function apV2Post(body){const {ok,d}=await api("/api/apcenter/v2",{method:"POST",headers:{"Content-Type":"application/json"},
+  body:JSON.stringify({...body,password:$("apPw").value})});
+  $("apMsg").textContent=ok?d.message:(d.error||"失败");if(ok)loadAPCenter()}
+function grpSave(){apV2Post({action:"save-group",group:{name:$("grpName").value.trim(),
+  profile:{ssid:$("grpSsid").value,password:$("grpPw").value,encryption:"wpa2wpa3",band:"dual"}}})}
+function grpRemove(n){if(confirm("删除分组 "+n+"？组内 AP 回默认分组"))apV2Post({action:"remove-group",group:{name:n}})}
+function termNote(mac){const n=prompt("终端备注（清空删除）");if(n!==null)apV2Post({action:"terminal-note",mac,note:n})}
+function fwAdd(){apV2Post({action:"add-firmware",firmware:{model:$("fwModel").value,version:$("fwVer").value,
+  file:$("fwFile").value,sha256:$("fwSha").value.trim()}})}
+function fwRemove(m,v){if(confirm("删除固件登记 "+m+" "+v+"？"))apV2Post({action:"remove-firmware",firmware:{model:m,version:v}})}
+async function runDiag(){$("diagTbl").innerHTML='<tr><td class="muted">诊断中…</td></tr>';
+  const {d}=await api("/api/netdiag");$("diagNote").textContent=d.note||"";
+  $("diagTbl").innerHTML="<tr><th>级别</th><th>项</th><th>详情</th></tr>"+
+   (d.items||[]).map(i=>"<tr><td>"+esc(i.level)+"</td><td>"+esc(i.name)+"</td><td>"+esc(i.detail)+"</td></tr>").join("")}
 async function apPost(body){const {ok,d}=await api("/api/apcenter",{method:"POST",headers:{"Content-Type":"application/json"},
   body:JSON.stringify({...body,password:$("apPw").value})});
   $("apMsg").textContent=ok?d.message:(d.error||"失败");if(ok)loadAPCenter()}
 function apAdd(){apPost({action:"add-ap",ap:{name:$("apName").value,ip:$("apIP").value.trim(),note:$("apNote").value}})}
 function apRemove(ip){if(confirm("删除登记 AP "+ip+"？"))apPost({action:"remove-ap",ap:{ip}})}
 function wifiSave(){apPost({action:"save-profile",profile:{ssid:$("wifiSsid").value,password:$("wifiPw").value,
-  encryption:$("wifiEnc").value,band:$("wifiBand").value,channel:$("wifiCh").value,hidden:false}})}
+  encryption:$("wifiEnc").value,band:$("wifiBand").value,channel:$("wifiCh").value,hidden:false,
+  ch24:$("wifiCh24").value,pow24:$("wifiPow24").value,bw24:$("wifiBw24").value,
+  ch5:$("wifiCh5").value,pow5:$("wifiPow5").value,bw5:$("wifiBw5").value,
+  guestEnabled:$("wifiGuestSsid").value.trim()!=="",guestSsid:$("wifiGuestSsid").value,
+  guestPassword:$("wifiGuestPw").value,guestEncryption:"wpa2wpa3",guestHidden:false,
+  iotEnabled:$("wifiIotSsid").value.trim()!=="",iotSsid:$("wifiIotSsid").value,
+  iotPassword:$("wifiIotPw").value,iotEncryption:"wpa2",iotHidden:true,
+  iotPairingWindow:parseInt($("wifiIotWin").value)||15}})}
 async function wifiExport(){const r=await fetch("/api/apcenter/export",{method:"POST",headers:{"Content-Type":"application/json"},
   body:JSON.stringify({password:$("apPw").value})});
   if(!r.ok){$("apMsg").textContent="导出失败（密码？）";return}
