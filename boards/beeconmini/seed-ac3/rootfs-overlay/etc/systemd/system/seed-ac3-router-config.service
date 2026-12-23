@@ -1,0 +1,19 @@
+# Apply panel-saved router config before NetworkManager/dnsmasq/nft:
+# writes NM keyfiles into HAOS's persistent bind source
+# (/mnt/overlay/etc/NetworkManager/system-connections, bind-mounted
+# over /etc/NetworkManager/system-connections by HAOS itself) and
+# bind-mounts generated dnsmasq/nftables config over the read-only
+# rootfs copies. See panel8124/router.go header for rationale.
+[Unit]
+Description=SEED AC3 router config apply (NM keyfiles + dnsmasq/nft bind)
+After=mnt-overlay.mount mnt-boot.mount haos-overlay.service seed-ac3-markers.service
+Before=NetworkManager.service dnsmasq.service seed-ac3-router.service network-pre.target
+RequiresMountsFor=/mnt/overlay /mnt/boot
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/seed-ac3/panel8124 apply-router-config
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

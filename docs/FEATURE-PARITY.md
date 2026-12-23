@@ -8,7 +8,7 @@
 素材/品牌；不做云端 API 依赖、烘焙固定密钥、自建镜像仓库
 （公开镜像源 + GitHub 替代）。
 
-状态图例：✅ 已有（dev3 及以前）｜🟡 部分｜❌ 没有（已排期）｜
+状态图例：✅ 已有（dev4 及以前）｜🟡 部分｜❌ 没有（已排期）｜
 🚫 不做（写明替代）。「已有」均指代码已进镜像；**真机全未验证**
 （刷机闸门：RAM 测试 + 读 U-Boot env + 备份 + 用户确认）。
 
@@ -30,7 +30,7 @@
 | 云端 notice/snippet API | 🚫 不做：无云端依赖；公告类需求用 GitHub Release 说明替代 | 边界 |
 | 蓝牙管理 hook | ❌ 没有：蓝牙走 HA 内置集成；面板不做蓝牙扫描/配对 | 排 dev5 评估 |
 | webhookd/websocketd 管理通道 | 🚫 不做：面板自身 API 已覆盖；不额外开管理通道扩大暴露面 | — |
-| 80 端口跟随转发到 HA | ❌ 没有：路由器 80 端口留给谁需用户定（面板/HA/不转发） | 排 dev4（需用户拍板） |
+| 80 端口跟随转发到 HA | ✅ dev4：标记 `port80=off\|panel\|ha`，**出厂默认 off**（8124 独立）；panel 反代 8124、ha 反代 8123，面板可改、重启生效，绑定冲突只记日志 | 用户定默认关；真机未验证 |
 
 ## 2. HA 版本管理（dev3 核心交付，用户点名）
 
@@ -67,8 +67,9 @@ latest+自动备份+回滚记录、一键回滚（恢复+切回）、备份列�
 | 语言 | ✅ lang | dev2 |
 | GitHub 代理 | ✅ github_proxy（冬瓜无此项，我们为国内下载加的） | dev2 |
 | 开机测速开关 | ✅ autoscan=on/off（dev3，出厂 on，缺失回退 off） | dev3 |
-| 构建元数据 os-release 扩展字段 | 🟡 VERSION_ID 含 devN；无 BUILD_DATE/GIT/ZONE 字段 | 排 dev4（构建脚本注入） |
-| 面板改标记 | ✅ 标记与首装页（密码确认，重启生效） | dev2，dev3 加 autoscan |
+| 构建元数据 os-release 扩展字段 | ✅ dev4：板级 post-build 追加 `SEED_AC3_BUILD_DATE/GIT/ZONE`（ZONE 取 seed-ac3.txt 出厂 zone=cn；GIT 为 HAOS 树短 hash，脏树加 -dirty）；VERSION_ID 仍 `19.0.dev4`，扩展字段不影响 HAOS 版本解析 | 构建脚本注入 |
+| 面板改标记 | ✅ 标记与首装页（密码确认，重启生效） | dev2，dev3 加 autoscan，dev4 加 port80/addon_repos/router_config |
+| 80 端口 / 加载项仓库 / 路由配置来源标记 | ✅ `port80`（默认 off）、`addon_repos`、`router_config=panel\|factory`（改网段失联恢复通道） | dev4 |
 
 ## 4. 首启自动装（冬瓜 definst 预设集成）
 
@@ -77,11 +78,11 @@ latest+自动备份+回滚记录、一键回滚（恢复+切回）、备份列�
 | hacs | ✅ | dev2，官方 hacs.zip |
 | xiaomi_miot / xiaomi_home | ✅ 米家 MIoT + 小米官方 | dev2 |
 | midea_ac_lan / haier | ✅ 美的 / 海尔 | dev2 |
-| bemfa（巴法云） | ❌ | 排 dev4 评估来源与维护状态后决定 |
+| bemfa（巴法云） | ✅ dev4 入首装清单：社区维护版 skddyj/bemfa（原 larry-wong 版停更且与新版 HA 不兼容；与官方 behome 方向相反，面板注明来源） | dev4 |
 | tuya_cloud_ha_bridge | ✅ 等价：涂鸦为 HA 内置集成，无需装 | dev2 注明 |
 | ds_air / vivohomebridge | ❌ | 小众，排 dev5 按需 |
 | wgi_supervisor_panel（自有面板集成） | 🚫 不做：8124 面板独立于 HA，不进 custom_components | — |
-| addon/repo 自动装 | ❌ 只装集成，未自动加加载项仓库/装加载项 | 排 dev4（走 Supervisor API 加仓库） |
+| addon/repo 自动装 | ✅ dev4：definst 经 Supervisor API 加加载项仓库（标记 `addon_repos=community,zigbee2mqtt,alexbelgium`，只加仓库不装加载项，已存在跳过、失败可面板重试） | dev4，真机未验证 |
 | 失败重试/开关 | ✅ 状态文件+面板重试/重置，只自动跑一次，不阻塞启动 | dev2 |
 
 ## 5. 镜像加速体系（冬瓜核心竞争力）
@@ -93,7 +94,7 @@ latest+自动备份+回滚记录、一键回滚（恢复+切回）、备份列�
 | quay/gcr 镜像 | ✅ 南大 + daocloud | dev1 |
 | pip 源 | ✅ 清华源（仅宿主） | dev1 |
 | 开机测速选优 autoscan | ✅ dev3：标记 autoscan 控制，docker 启动前并发探测 /v2/、45s 超时、按延迟重排 cn 顺序；面板可手动测速/重排（密码确认）；只重排不擅自换方案 | 本机实测 9 个镜像站全可达并排序 |
-| DNS 写死公共 DNS | 🟡 路由侧 dnsmasq 上游待真机定；未写死 223.6.6.6 等 | 排 dev4 随网络真机验证定 |
+| DNS 写死公共 DNS | ✅ dev4 出厂定版 dnsmasq 上游 223.5.5.5 + 119.29.29.29，面板路由页可改（router.json 持久化） | 真机效果未验证 |
 | DoH（doh-client/resolved） | ❌ | 排 dev5 评估（路由场景收益/复杂度） |
 | 容器 OCI hooks 干预层 | 🚫 暂缓：收益不明、与 Supervisor 耦合深（REPORT §9 P3） | — |
 
@@ -106,15 +107,18 @@ latest+自动备份+回滚记录、一键回滚（恢复+切回）、备份列�
 | OTA 分发服务器 fw.* | 🚫 不自建：GitHub Releases 资产分发，github_proxy 可加速 | 边界 |
 | RAUC A/B + 自签 | ✅ compatible=haos-seed-ac3，自签开发密钥（正式用前移走/重生成） | dev0 |
 | Supervisor 无感切版本通道 | 🚫 不做：不劫持 Supervisor 版本服务，Core/Supervisor 走官方通道+镜像加速 | 避免与官方更新机制打架 |
-| 自动编译矩阵（多 board×zone） | 🟡 仓库 CI 副本在 ci/workflows/（App 无 workflows 权限未推）；单 board 先行 | 排 dev4：用户手动启用 workflows 后验证 |
+| 自动编译矩阵（多 board×zone） | 🟡 仓库 CI 副本在 ci/workflows/（App 无 workflows 权限未推）；单 board 先行 | 排 dev5：用户手动启用 workflows 后验证（dev4 未同步 GitHub） |
 
 ## 7. 配置持久化 bind-mount（冬瓜 68 个 .mount）
 
 | 冬瓜 | 我们 | 说明 |
 |---|---|---|
-| /etc 关键配置 bind 到 overlay/data | 🟡 部分：docker daemon.json + containerd certs.d 已 bind（镜像源）；面板状态在 overlay；HA 配置在 data（Supervisor 管） | dev1 |
-| NetworkManager 配置持久化 | ❌ NM 连接在 rootfs 只读层，面板改网段/PPPoE 账号尚无持久化通道 | 排 dev4（路由配置面板化时一并做，逐项核对 HAOS bind 冲突） |
-| passwd/shadow、/root、cron、exports 等 | ❌ | 排 dev5 按需扩围；root 密码/SSH 密钥持久化优先 |
+| /etc 关键配置 bind 到 overlay/data | ✅ HAOS 自带 bind（核查确认）：NM system-connections、/etc/default、dropbear、hostname、hosts、modprobe.d、modules-load.d、sysctl.d、timesyncd.conf.d、udev/rules.d、usb_modeswitch.d、/root/.docker、/root/.ssh、/var/lib/{NetworkManager,bluetooth,systemd}、docker/journal（data）；localtime/vconsole.conf 为 overlay 软链。镜像源 docker/containerd 配置另有 bind（dev1） | dev1/HAOS |
+| NetworkManager 配置持久化 | ✅ dev4：面板路由配置（网段/DHCP/PPPoE/DNS）存 overlay `router.json`（0600+上一份备份），开机 seed-ac3-router-config 在 NM 前把生成 keyfile 写进 HAOS 的 NM bind 源目录，dnsmasq/nft 生成配置 bind 覆盖只读层；与 HAOS bind 无冲突（不另加 NM bind）。附带修复：路由 sysctl 改放 /usr/lib/sysctl.d（原 /etc/sysctl.d 副本会被 HAOS 空 overlay bind 遮住），用户同名文件放 /etc/sysctl.d 可覆盖 | dev4，真机未验证 |
+| /root 个人配置 | ✅ dev4 seed-ac3-persist：bind /root/.config、.vim、.gitconfig、.vimrc、.profile、.bash_history 到 overlay（占位文件随镜像、失败告警不阻塞）。SSH authorized_keys 本就由 HAOS /root/.ssh bind 持久化 | dev4 |
+| 整个 /root bind | 🚫 不做：会遮住 HAOS 的 /root/.ssh 与 /root/.docker bind；改为逐项 bind（上行） | 冲突项 |
+| passwd/shadow | 🚫 不 bind：OTA 后用户/口令漂移与锁死风险；root 登录靠 SSH 密钥（/root/.ssh 已持久化）+ 面板密码（overlay），dropbear 主机密钥 /etc/dropbear 已持久化 | 风险项，dev5 亦不排 |
+| cron / exports | 🚫 不 bind：镜像无 crond/nfs-server（§8 瘦镜像原则），bind 空目录无意义；定时任务用 systemd timer/HA 自动化，文件共享装加载项 | 无守护进程 |
 | 代理配置 /etc/proxy | 🟡 github_proxy 标记覆盖下载场景；系统级代理未做 | 排 dev5 |
 
 ## 8. 开机编排与运维工具箱
@@ -124,7 +128,7 @@ latest+自动备份+回滚记录、一键回滚（恢复+切回）、备份列�
 | ha-boot-check 开机自检 | ✅ dev3 seed-ac3-bootcheck：标记/镜像配置/br-lan/lan 口/DSA 模块/docker/Supervisor socket/磁盘/首装/面板密码逐项核对，落 bootcheck.json，面板系统页可实时重跑 | 本机冒烟过（异常项如实报） |
 | 启动期编排顺序 | ✅ markers→autoscan→mirrors(bind)→containerd/docker→supervisor→panel/definst/bootcheck（systemd 依赖声明） | dev2/dev3 |
 | ttyd 网页终端 7681 | ✅ dev3：镜像含 ttyd，**默认关**；面板开启生成随机口令（basic auth，cred 存 overlay 0600，口令只显示一次），root shell；可重置口令/关闭；勿映射公网 | 比冬瓜默认开更保守 |
-| 运维工具预装 | 🟡 dev3 加 htop+nano（+既有 jq/curl/ethtool/conntrack 等）；git/vim/skopeo/compose/mc 未装（体积/构建成本） | 排 dev4 精选第二批（git+vim 优先） |
+| 运维工具预装 | ✅ dev3 htop+nano，dev4 加 git（带 https 传输）+vim（含 runtime）；skopeo/compose/mc 仍未装（体积/收益） | dev4 |
 | 自有 CLI 群（wgcfg/wgver 等） | 🟡 面板子命令 gen-mirrors/boot-markers/firstboot-install/mirror-scan/boot-check；无独立 CLI 群 | 面板覆盖主要场景；排 dev5 |
 | redis/nfs-server/crond/ntpd 预装 | 🚫 不预装：HA 加载项商店有对应服务，按需装；系统层只留必需 | 瘦镜像原则 |
 | 蓝牙/无线配网工具 | ❌ AC3 无 WiFi（路由器定位）；蓝牙走 HA 集成 | — |
@@ -133,24 +137,39 @@ latest+自动备份+回滚记录、一键回滚（恢复+切回）、备份列�
 
 | 冬瓜 | 我们 | 说明 |
 |---|---|---|
-| updates/ 第三方驱动包（USB WiFi 全家桶等） | ❌ 机制未做：内核模块随镜像交付（rtl837x_dsa/mtk_eth 靠 modalias 自加载，未真机验证） | 排 dev4：先真机验证现有驱动，再定外置模块目录+签名/版本绑定机制 |
+| updates/ 第三方驱动包（USB WiFi 全家桶等） | 🟡 dev4 机制骨架：`/mnt/overlay/seed-ac3-drivers/<kernel-release>/*.ko` 约定 + seed-ac3-drivers 开机按内核版本目录与 vermagic 双重匹配加载，版本不匹配拒绝并记录（load.log），无包零影响；不带任何驱动包、未真机验证、内核未开模块签名（仅 root 可写 overlay） | 待真机验证现有驱动后启用，排 dev5 |
 | v4l2loopback/RF 驱动 | ❌ | 排 dev5 按需 |
 | 多设备 board 矩阵 | 🟡 仓库结构预留多 board，当前只有 seed-ac3 | 有第二台设备再扩 |
 | 路由功能（WAN/LAN/NAT/DHCP/PPPoE/DSA/PoE） | ✅ 我们有、冬瓜没有（核心差异） | dev0 起，真机未验证 |
 
 ## 10. 排期
 
-- **dev4**：80 端口归属（需用户拍板）｜首装加加载项仓库（Supervisor
-  API）+ bemfa 评估｜NM/路由配置持久化+面板改网段/PPPoE｜工具箱
-  第二批 git/vim｜os-release 构建元数据｜CI workflows 启用验证｜
-  外置驱动包机制（真机验证后）｜DNS 上游定版（随真机网络验证）。
+- **dev4（已交付，2026-12-23）**：80 端口标记（默认 off）｜首装
+  加载项仓库 + bemfa｜路由配置面板化+持久化（NM/dnsmasq/nft）｜
+  工具箱 git/vim｜os-release 构建元数据｜bind 扩围（/root 个人
+  配置，冲突/风险项注明不做）｜外置驱动包机制骨架｜DNS 上游
+  出厂定版。CI workflows 启用未做（本轮未同步 GitHub），移 dev5。
 - **dev5**：容器细粒度管理｜蓝牙面板管理评估｜DoH 评估｜
-  bind-mount 扩围（/root、SSH 密钥、cron）｜独立 CLI｜小众集成
-  按需（ds_air/vivohomebridge）｜加载项版本管理评估。
+  独立 CLI｜小众集成按需（ds_air/vivohomebridge）｜加载项版本
+  管理评估｜CI workflows 启用验证｜外置驱动包真机验证后启用｜
+  系统级代理评估。
 - **不做**：自建 GHCR/版本/OTA 服务器、云端 API、烘焙密钥、
-  OCI hooks、工具箱堆料、劫持 Supervisor 版本通道。
+  OCI hooks、工具箱堆料、劫持 Supervisor 版本通道、整个 /root
+  与 passwd/shadow bind、cron/exports bind（无守护进程）。
 
-## 11. dev3 交付小结
+## 11. dev4 交付小结
+
+面板代码层（路由配置持久化、首装加载项仓库、bemfa、80 端口
+标记默认 off）+ 构建层对齐：git/vim、bind 扩围
+（seed-ac3-persist）、os-release 元数据
+（SEED_AC3_BUILD_DATE/GIT/ZONE）、外置驱动包骨架
+（seed-ac3-drivers，版本不匹配拒绝、无包零影响）、路由 sysctl
+移 /usr/lib/sysctl.d 避 HAOS bind 遮挡。12 个 seed-ac3 服务
+wants 齐。镜像 haos_seed-ac3-19.0.dev4.*（md5 见
+finished-image/NATIVE-BUILD.md dev4 条目），dev0-3 保留。
+真机未验证项与刷机闸门不变。
+
+## 12. dev3 交付小结（历史）
 
 HA 版本管理全套（§2）+ 开机镜像测速选优 + OTA 自动发现
 （GitHub Releases/stable.json）+ 开机自检 + ttyd（默认关带鉴权）

@@ -372,8 +372,14 @@ func runBootCheck() map[string]any {
 	}
 	m := loadMarkers()
 	add("Boot 标记 seed-ac3.txt", m.Source == "file",
-		fmt.Sprintf("source=%s zone=%s mirrors=%s definst=%s autoscan=%s warnings=%v",
-			m.Source, m.Zone, m.Mirrors, m.Definst, m.Autoscan, m.Warnings))
+		fmt.Sprintf("source=%s zone=%s mirrors=%s definst=%s autoscan=%s port80=%s router_config=%s warnings=%v",
+			m.Source, m.Zone, m.Mirrors, m.Definst, m.Autoscan, m.Port80, m.RouterConfig, m.Warnings))
+	rc, rcSource := effectiveRouterConfig()
+	add("路由配置", validateRouterConfig(rc) == nil,
+		fmt.Sprintf("source=%s lan=%s/%d dhcp=%s-%s wan=%s dns=%v",
+			rcSource, rc.LanIP, rc.PrefixLen, rc.DHCPStart, rc.DHCPEnd, rc.WANMode, rc.DNSUpstream))
+	add("80 端口标记", true, "port80="+m.Port80+map[string]string{
+		"off": "（不转发）", "panel": "（转 8124 面板）", "ha": "（转 HA 8123）"}[m.Port80])
 	gen := filepath.Join(stateDir, "generated", "docker-daemon.json")
 	_, err := os.Stat(gen)
 	add("镜像源生成配置", err == nil, "profile="+loadMirrors().Profile+" file="+gen)

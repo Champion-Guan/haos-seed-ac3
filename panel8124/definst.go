@@ -39,6 +39,12 @@ type definstItem struct {
 // - xiaomi_home: 小米官方 Xiaomi Home
 // - midea_ac_lan: 美的空调局域网
 // - haier: banto6 海尔智家
+// - bemfa: 巴法云（HA 实体同步到巴法云接小爱/天猫精灵/小度语音）。
+//   原 larry-wong/bemfa 已停更且与新版 HA 不兼容；现用社区维护版
+//   skddyj/bemfa（2026-12-23 核实：main 分支 manifest domain=bemfa、
+//   paho-mqtt 2.1.0 已适配新版 HA）。注意与 bemfa 官方 behome 集成
+//   方向相反（behome 是把巴法云设备接入 HA），冬瓜预设的 bemfa 是
+//   语音同步方向，故选 skddyj 版并在面板注明来源。
 // 涂鸦为 HA 内置集成（tuya），无需安装，不在清单内。
 var definstCatalog = map[string]definstItem{
 	"hacs": {
@@ -66,9 +72,14 @@ var definstCatalog = map[string]definstItem{
 		Source: "github.com/banto6/haier",
 		URL:    "https://codeload.github.com/banto6/haier/zip/refs/heads/master",
 	},
+	"bemfa": {
+		ID: "bemfa", Name: "巴法云 bemfa（语音同步，社区版）", Domain: "bemfa", Layout: "repo",
+		Source: "github.com/skddyj/bemfa（社区维护版；原 larry-wong 版已停更）",
+		URL:    "https://codeload.github.com/skddyj/bemfa/zip/refs/heads/main",
+	},
 }
 
-var definstOrder = []string{"hacs", "xiaomi_miot", "xiaomi_home", "midea_ac_lan", "haier"}
+var definstOrder = []string{"hacs", "xiaomi_miot", "xiaomi_home", "midea_ac_lan", "haier", "bemfa"}
 
 var haConfigDir = envOr("PANEL_HA_CONFIG_DIR", "/mnt/data/supervisor/homeassistant")
 
@@ -77,6 +88,7 @@ type definstState struct {
 	StartedAt  string                       `json:"startedAt,omitempty"`
 	FinishedAt string                       `json:"finishedAt,omitempty"`
 	Items      map[string]definstItemResult `json:"items,omitempty"`
+	Repos      map[string]definstItemResult `json:"repos,omitempty"` // 加载项仓库（dev4）
 	Note       string                       `json:"note,omitempty"`
 }
 
@@ -272,6 +284,7 @@ func runFirstbootInstall(force bool) {
 	saveDefinstState(st)
 
 	failed := 0
+	total := len(m.DefinstItems) + len(m.AddonRepos)
 	for _, id := range m.DefinstItems {
 		item := definstCatalog[id]
 		res := installDefinstItem(item, m.GithubProxy)
@@ -282,15 +295,30 @@ func runFirstbootInstall(force bool) {
 		fmt.Printf("seed-ac3 definst: %s -> %s %s\n", id, res.Status, res.Detail)
 		saveDefinstState(st)
 	}
+	// 加载项仓库预设（dev4）：经 Supervisor API 添加，已存在跳过、
+	// 失败记状态不阻塞；与集成共用重试/重置机制。
+	if len(m.AddonRepos) > 0 {
+		if st.Repos == nil {
+			st.Repos = map[string]definstItemResult{}
+		}
+		for id, res := range addAddonRepos(m.AddonRepos) {
+			st.Repos[id] = res
+			if res.Status == "failed" {
+				failed++
+			}
+			fmt.Printf("seed-ac3 definst: repo %s -> %s %s\n", id, res.Status, res.Detail)
+		}
+		saveDefinstState(st)
+	}
 	st.FinishedAt = time.Now().Format(time.RFC3339)
 	switch {
-	case len(m.DefinstItems) == 0:
+	case total == 0:
 		st.Status = "done"
 		st.Note = "清单为空"
 	case failed == 0:
 		st.Status = "done"
-		st.Note = "全部完成。集成需在 HA 设置里逐个添加配置；HACS 需在集成页搜索添加。"
-	case failed < len(m.DefinstItems):
+		st.Note = "全部完成。集成需在 HA 设置里逐个添加配置；HACS 需在集成页搜索添加；加载项仓库已添加，加载项在 HA 商店按需装。"
+	case failed < total:
 		st.Status = "partial"
 		st.Note = "部分失败，可在 8124 面板重试（多为网络问题）"
 	default:

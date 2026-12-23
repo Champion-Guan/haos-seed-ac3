@@ -145,3 +145,7 @@ BR2_TAR_OPTIONS="--no-same-owner"
 BR2_PACKAGE_TTYD=y
 BR2_PACKAGE_HTOP=y
 BR2_PACKAGE_NANO=y
+# --- SEED AC3 dev4: 工具箱第二批 git+vim（openssl/curl/expat/pcre2/
+# ncurses 已在镜像内，git 带 https 传输；vim runtime 约 +11MB）---
+BR2_PACKAGE_GIT=y
+BR2_PACKAGE_VIM=y

@@ -445,6 +445,7 @@ var logUnits = map[string]string{
 	"definst": "seed-ac3-definst.service", "markers": "seed-ac3-markers.service",
 	"autoscan": "seed-ac3-autoscan.service", "bootcheck": "seed-ac3-bootcheck.service",
 	"ttyd": "seed-ac3-ttyd.service",
+	"routerconfig": "seed-ac3-router-config.service", "port80": "seed-ac3-port80.service",
 }
 
 func handleLogs(w http.ResponseWriter, r *http.Request) {
@@ -777,9 +778,13 @@ func handleMarkersGet(w http.ResponseWriter, r *http.Request) {
 	for _, id := range definstOrder {
 		catalog = append(catalog, definstCatalog[id])
 	}
+	repoCatalog := []addonRepo{}
+	for _, id := range addonRepoOrder {
+		repoCatalog = append(repoCatalog, addonRepoCatalog[id])
+	}
 	writeJSON(w, 200, map[string]any{
 		"markers": loadMarkers(), "path": markerPath(),
-		"catalog": catalog, "definst": loadDefinstState(),
+		"catalog": catalog, "repoCatalog": repoCatalog, "definst": loadDefinstState(),
 	})
 }
 
@@ -798,6 +803,8 @@ func handleMarkersPost(w http.ResponseWriter, r *http.Request) {
 		m.Mirrors != "cn" && m.Mirrors != "official" ||
 		m.Definst != "on" && m.Definst != "off" ||
 		m.Autoscan != "on" && m.Autoscan != "off" ||
+		m.Port80 != "off" && m.Port80 != "panel" && m.Port80 != "ha" ||
+		m.RouterConfig != "panel" && m.RouterConfig != "factory" ||
 		m.Lang != "zh-CN" && m.Lang != "en" {
 		writeJSON(w, 400, map[string]string{"error": "标记取值非法"})
 		return
@@ -805,6 +812,12 @@ func handleMarkersPost(w http.ResponseWriter, r *http.Request) {
 	for _, id := range m.DefinstItems {
 		if _, ok := definstCatalog[id]; !ok {
 			writeJSON(w, 400, map[string]string{"error": "未知自动装项: " + id})
+			return
+		}
+	}
+	for _, id := range m.AddonRepos {
+		if _, ok := addonRepoCatalog[id]; !ok {
+			writeJSON(w, 400, map[string]string{"error": "未知加载项仓库: " + id})
 			return
 		}
 	}
@@ -865,6 +878,19 @@ func main() {
 		case "firstboot-install":
 			runFirstbootInstall(len(os.Args) > 2 && os.Args[2] == "--force")
 			return
+		case "apply-router-config":
+			if err := applyRouterConfig(); err != nil {
+				fmt.Fprintln(os.Stderr, "seed-ac3 router-config:", err)
+				os.Exit(1)
+			}
+			return
+		case "port80-proxy":
+			force := ""
+			if len(os.Args) > 2 {
+				force = os.Args[2]
+			}
+			runPort80Proxy(force)
+			return
 		}
 	}
 	// 首启生成默认镜像配置（bind-mount 由 seed-ac3-mirrors.service 在
@@ -900,6 +926,14 @@ func main() {
 	})
 	mux.HandleFunc("/api/status", requireAuth(handleStatus))
 	mux.HandleFunc("/api/network", requireAuth(handleNetwork))
+	mux.HandleFunc("/api/router", requireAuth(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodPost {
+			handleRouterPost(w, r)
+		} else {
+			handleRouterGet(w, r)
+		}
+	}))
+	mux.HandleFunc("/api/router/rollback", requireAuth(handleRouterRollback))
 	mux.HandleFunc("/api/docker", requireAuth(handleDocker))
 	mux.HandleFunc("/api/logs", requireAuth(handleLogs))
 	mux.HandleFunc("/api/mirrors", requireAuth(func(w http.ResponseWriter, r *http.Request) {

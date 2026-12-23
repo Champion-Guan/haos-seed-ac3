@@ -24,13 +24,16 @@ func markerPath() string { return filepath.Join(bootDir, "seed-ac3.txt") }
 var safeMarkers = markers{
 	Zone: "global", Mirrors: "official", Definst: "off",
 	DefinstItems: nil, Lang: "zh-CN", Autoscan: "off",
+	Port80: "off", AddonRepos: nil, RouterConfig: "panel",
 }
 
 // 出厂默认（写入镜像 boot 分区的 seed-ac3.txt 内容与此一致）
 var factoryMarkers = markers{
 	Zone: "cn", Mirrors: "cn", Definst: "on",
-	DefinstItems: []string{"hacs", "xiaomi_miot", "xiaomi_home", "midea_ac_lan", "haier"},
+	DefinstItems: []string{"hacs", "xiaomi_miot", "xiaomi_home", "midea_ac_lan", "haier", "bemfa"},
 	Lang:         "zh-CN", Autoscan: "on",
+	Port80: "off", AddonRepos: []string{"community", "zigbee2mqtt", "alexbelgium"},
+	RouterConfig: "panel",
 }
 
 type markers struct {
@@ -41,6 +44,9 @@ type markers struct {
 	Lang         string   `json:"lang"`         // zh-CN | en（面板语言）
 	GithubProxy  string   `json:"githubProxy"`  // 可选，GitHub 下载代理前缀，空=直连
 	Autoscan     string   `json:"autoscan"`     // on|off 开机镜像测速选优（dev3）
+	Port80       string   `json:"port80"`       // off|panel|ha 80 端口归属（dev4，默认 off）
+	AddonRepos   []string `json:"addonRepos"`   // 首装添加的加载项仓库 id，见 addonrepos.go（dev4）
+	RouterConfig string   `json:"routerConfig"` // panel|factory 路由配置来源（dev4 防失联）
 	Source       string   `json:"source"`       // file | safe-default
 	Warnings     []string `json:"warnings,omitempty"`
 }
@@ -113,6 +119,32 @@ func loadMarkers() markers {
 			} else {
 				m.Warnings = append(m.Warnings, "autoscan 取值非法已回退 off: "+v)
 			}
+		case "port80":
+			if v == "off" || v == "panel" || v == "ha" {
+				m.Port80 = v
+			} else {
+				m.Warnings = append(m.Warnings, "port80 取值非法已回退 off: "+v)
+			}
+		case "addon_repos":
+			var repos []string
+			for _, id := range strings.Split(v, ",") {
+				id = strings.TrimSpace(id)
+				if id == "" {
+					continue
+				}
+				if _, ok := addonRepoCatalog[id]; ok {
+					repos = append(repos, id)
+				} else {
+					m.Warnings = append(m.Warnings, "未知加载项仓库已忽略: "+id)
+				}
+			}
+			m.AddonRepos = repos
+		case "router_config":
+			if v == "panel" || v == "factory" {
+				m.RouterConfig = v
+			} else {
+				m.Warnings = append(m.Warnings, "router_config 取值非法已回退 panel: "+v)
+			}
 		case "github_proxy":
 			if v == "" || strings.HasPrefix(v, "https://") {
 				m.GithubProxy = strings.TrimSuffix(v, "/")
@@ -127,6 +159,9 @@ func loadMarkers() markers {
 	if m.Definst == "on" && !seen["definst_items"] {
 		m.DefinstItems = factoryMarkers.DefinstItems
 	}
+	if m.Definst == "on" && !seen["addon_repos"] {
+		m.AddonRepos = factoryMarkers.AddonRepos
+	}
 	return m
 }
 
@@ -139,12 +174,22 @@ func renderMarkers(m markers) string {
 # mirrors=cn|official       镜像源默认（8124 面板里手动改过后以面板为准）
 # definst=on|off            首启自动装集成总开关
 # definst_items=...         自动装清单，逗号分隔，可选:
-#                           hacs,xiaomi_miot,xiaomi_home,midea_ac_lan,haier
+#                           hacs,xiaomi_miot,xiaomi_home,midea_ac_lan,haier,bemfa
 #                           （涂鸦为 HA 内置集成，无需安装）
 # lang=zh-CN|en             8124 面板语言
 # github_proxy=             可选，GitHub 下载代理前缀，如 https://ghfast.top
 #                           留空为直连 github.com
 # autoscan=on|off           开机镜像测速选优（docker 启动前，45 秒超时）
+# port80=off|panel|ha       80 端口归属：off 不转发（默认）/panel 转
+#                           8124 面板/ha 转 HA 8123。注意与占 80 的
+#                           加载项或其他服务冲突时会绑定失败。
+# addon_repos=...           首装添加的加载项仓库（definst=on 时），
+#                           可选: community,zigbee2mqtt,alexbelgium
+#                           留空为不加。只加仓库，不自动装加载项。
+# router_config=panel|factory
+#                           路由配置来源：panel 用面板保存的配置
+#                           （默认）；factory 强制出厂网段
+#                           192.168.50.1/24（改网段失联时改这里恢复）
 zone=%s
 mirrors=%s
 definst=%s
@@ -152,7 +197,11 @@ definst_items=%s
 lang=%s
 github_proxy=%s
 autoscan=%s
-`, m.Zone, m.Mirrors, m.Definst, strings.Join(m.DefinstItems, ","), m.Lang, m.GithubProxy, m.Autoscan)
+port80=%s
+addon_repos=%s
+router_config=%s
+`, m.Zone, m.Mirrors, m.Definst, strings.Join(m.DefinstItems, ","), m.Lang, m.GithubProxy, m.Autoscan,
+		m.Port80, strings.Join(m.AddonRepos, ","), m.RouterConfig)
 }
 
 func saveMarkers(m markers) error {
@@ -180,6 +229,6 @@ func runBootMarkers() {
 	os.MkdirAll(stateDir, 0700)
 	b, _ := json.MarshalIndent(m, "", "  ")
 	os.WriteFile(filepath.Join(stateDir, "markers-effective.json"), b, 0600)
-	fmt.Printf("seed-ac3 markers: source=%s zone=%s mirrors=%s definst=%s items=%v lang=%s warnings=%v\n",
-		m.Source, m.Zone, m.Mirrors, m.Definst, m.DefinstItems, m.Lang, m.Warnings)
+	fmt.Printf("seed-ac3 markers: source=%s zone=%s mirrors=%s definst=%s items=%v lang=%s port80=%s addon_repos=%v router_config=%s warnings=%v\n",
+		m.Source, m.Zone, m.Mirrors, m.Definst, m.DefinstItems, m.Lang, m.Port80, m.AddonRepos, m.RouterConfig, m.Warnings)
 }

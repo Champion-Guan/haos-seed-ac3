@@ -1,0 +1,14 @@
+[Unit]
+Description=SEED AC3 external driver packages (kernel-version matched, skeleton)
+After=mnt-overlay.mount systemd-modules-load.service
+Before=NetworkManager.service
+RequiresMountsFor=/mnt/overlay
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/seed-ac3/load-drivers.sh
+TimeoutStartSec=60s
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

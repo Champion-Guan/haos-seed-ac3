@@ -1,0 +1,20 @@
+# 80 port forwarding per boot marker port80=off|panel|ha (default
+# off: process exits immediately, unit stays inactive). panel =
+# proxy to 8124, ha = proxy to HA 8123. If another service/add-on
+# already owns port 80 this fails to bind and logs it; 8124/8123
+# are unaffected.
+[Unit]
+Description=SEED AC3 port 80 forwarding (boot marker port80)
+After=network.target mnt-overlay.mount seed-ac3-markers.service seed-ac3-panel.service
+RequiresMountsFor=/mnt/overlay
+StartLimitIntervalSec=60
+StartLimitBurst=5
+
+[Service]
+Type=simple
+ExecStart=/usr/lib/seed-ac3/panel8124 port80-proxy
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

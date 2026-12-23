@@ -6,16 +6,29 @@
 # mirrors=cn|official       镜像源默认（8124 面板里手动改过后以面板为准）
 # definst=on|off            首启自动装集成总开关
 # definst_items=...         自动装清单，逗号分隔，可选:
-#                           hacs,xiaomi_miot,xiaomi_home,midea_ac_lan,haier
+#                           hacs,xiaomi_miot,xiaomi_home,midea_ac_lan,haier,bemfa
 #                           （涂鸦为 HA 内置集成，无需安装）
 # lang=zh-CN|en             8124 面板语言
 # github_proxy=             可选，GitHub 下载代理前缀，如 https://ghfast.top
 #                           留空为直连 github.com
 # autoscan=on|off           开机镜像测速选优（docker 启动前，45 秒超时）
+# port80=off|panel|ha       80 端口归属：off 不转发（默认）/panel 转
+#                           8124 面板/ha 转 HA 8123。注意与占 80 的
+#                           加载项或其他服务冲突时会绑定失败。
+# addon_repos=...           首装添加的加载项仓库（definst=on 时），
+#                           可选: community,zigbee2mqtt,alexbelgium
+#                           留空为不加。只加仓库，不自动装加载项。
+# router_config=panel|factory
+#                           路由配置来源：panel 用面板保存的配置
+#                           （默认）；factory 强制出厂网段
+#                           192.168.50.1/24（改网段失联时改这里恢复）
 zone=cn
 mirrors=cn
 definst=on
-definst_items=hacs,xiaomi_miot,xiaomi_home,midea_ac_lan,haier
+definst_items=hacs,xiaomi_miot,xiaomi_home,midea_ac_lan,haier,bemfa
 lang=zh-CN
 github_proxy=
 autoscan=on
+port80=off
+addon_repos=community,zigbee2mqtt,alexbelgium
+router_config=panel

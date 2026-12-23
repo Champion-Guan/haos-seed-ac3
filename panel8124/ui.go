@@ -68,6 +68,27 @@ pre{background:#0d1117;color:#c9d1d9;padding:14px;border-radius:10px;overflow:au
   <div class="card"><h3>网口</h3><div style="overflow:auto"><table id="ifaceTbl"></table></div>
   <p class="muted" id="gwLine"></p></div>
   <div class="card mt"><h3>DHCP 租约（LAN 客户端）</h3><table id="leaseTbl"></table></div>
+  <div class="card mt"><h3>路由配置（LAN / DHCP / WAN / DNS）</h3>
+  <div class="warn">改网段防失联：保存只落盘、<b>重启后生效</b>，保存前自动备份上一份配置。重启后请用<b>新网关地址</b>访问面板与 HA，DHCP 客户端需重连/续租。若改错失联：用 HA 终端/SSH/网页终端删除 <b>/mnt/overlay/seed-ac3-panel/router.json</b> 后重启，或把 boot 标记 <b>router_config</b> 改为 <b>factory</b> 后重启，均恢复出厂网段 192.168.50.1/24。</div>
+  <p class="muted" id="rcMeta">加载中…</p>
+  <label>网关 IP（LAN 地址）</label><input id="rcLanIP" placeholder="192.168.50.1">
+  <label>掩码前缀（16–30，如 24 = 255.255.255.0）</label><input id="rcPrefix" type="number" min="16" max="30">
+  <label>DHCP 范围起始</label><input id="rcDhcpStart" placeholder="192.168.50.100">
+  <label>DHCP 范围结束</label><input id="rcDhcpEnd" placeholder="192.168.50.200">
+  <label>DHCP 租期（小时，1–720）</label><input id="rcLease" type="number" min="1" max="720">
+  <label>WAN 模式（DHCP 与 PPPoE 二选一）</label>
+  <select id="rcWanMode"><option value="dhcp">DHCP（自动获取）</option><option value="pppoe">PPPoE（宽带拨号）</option></select>
+  <div id="rcPppoeWrap" class="hidden">
+  <label>PPPoE 账号</label><input id="rcPppoeUser" autocomplete="off">
+  <label>PPPoE 密码（留空 = 不改已存密码）</label><input type="password" id="rcPppoePass" autocomplete="new-password">
+  </div>
+  <label>DNS 上游（逗号分隔，1–4 个；出厂 223.5.5.5, 119.29.29.29）</label>
+  <input id="rcDns" placeholder="223.5.5.5, 119.29.29.29">
+  <label>管理员密码（确认）</label><input type="password" id="rcPw">
+  <div class="row"><button class="btn" onclick="saveRouter()">保存路由配置（重启生效）</button>
+  <button class="btn ghost" id="rcPrevBtn" onclick="rollbackRouter('prev')">恢复上一份配置</button>
+  <button class="btn ghost" onclick="rollbackRouter('factory')">恢复出厂配置</button></div>
+  <p class="muted" id="rcMsg"></p></div>
 </section>
 
 <section id="tab-docker" class="hidden">
@@ -112,7 +133,7 @@ pre{background:#0d1117;color:#c9d1d9;padding:14px;border-radius:10px;overflow:au
       <option value="docker">Docker</option><option value="network">NetworkManager</option>
       <option value="dnsmasq">dnsmasq (DHCP)</option><option value="router">路由 nftables</option>
       <option value="rauc">RAUC 升级</option><option value="panel">本面板</option>
-      <option value="definst">首启自动装</option><option value="markers">Boot 标记</option><option value="autoscan">镜像测速</option><option value="bootcheck">开机自检</option><option value="ttyd">网页终端</option></select>
+      <option value="definst">首启自动装</option><option value="markers">Boot 标记</option><option value="autoscan">镜像测速</option><option value="bootcheck">开机自检</option><option value="ttyd">网页终端</option><option value="routerconfig">路由配置应用</option><option value="port80">80 端口转发</option></select>
     <button class="btn" onclick="loadLogs()">刷新日志</button></div>
   <pre id="logPre" class="mt">加载中…</pre></div>
 </section>
@@ -153,6 +174,15 @@ pre{background:#0d1117;color:#c9d1d9;padding:14px;border-radius:10px;overflow:au
   <div id="mkItems"></div>
   <label>开机镜像测速 autoscan（docker 启动前测速重排镜像顺序）</label>
   <select id="mkAutoscan"><option value="on">开</option><option value="off">关</option></select>
+  <label>首装添加的加载项仓库 addon_repos（definst 开时经 Supervisor 添加，只加仓库不装加载项；已存在跳过）</label>
+  <div id="mkRepos"></div>
+  <label>80 端口归属 port80（默认关，8124 独立；改后重启生效）</label>
+  <select id="mkPort80"><option value="off">关（80 不转发）</option>
+  <option value="panel">转到本面板 8124</option><option value="ha">转到 Home Assistant 8123</option></select>
+  <p class="muted">注意：若某个加载项或其他服务已占用 80 端口，开启转发会绑定失败（日志页「80 端口转发」可见），8124/8123 本身不受影响；冲突时改回关或停掉占 80 的服务。</p>
+  <label>路由配置来源 router_config（防失联）</label>
+  <select id="mkRouterConfig"><option value="panel">用面板保存的路由配置</option>
+  <option value="factory">强制出厂网段 192.168.50.1/24（忽略面板配置）</option></select>
   <label>面板语言 lang</label><select id="mkLang"><option value="zh-CN">简体中文</option><option value="en">English</option></select>
   <label>GitHub 下载代理 github_proxy（可选，留空直连）</label>
   <input id="mkProxy" placeholder="https://ghfast.top">
@@ -220,7 +250,7 @@ function showAuth(){$("authView").classList.remove("hidden");$("appView").classL
   $("setupWarn").classList.toggle("hidden",!needSetup);
   $("confirmWrap").classList.toggle("hidden",!needSetup)}
 function showApp(){$("authView").classList.add("hidden");$("appView").classList.remove("hidden");
-  $("logoutBtn").classList.remove("hidden");loadStatus();loadNetwork();loadDocker();loadMirrors()}
+  $("logoutBtn").classList.remove("hidden");loadStatus();loadNetwork();loadRouter();loadDocker();loadMirrors()}
 async function doAuth(){const body={Password:$("pw").value,Confirm:$("pw2").value};
   const {ok,d}=await api(needSetup?"/api/setup":"/api/login",
    {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
@@ -232,7 +262,7 @@ document.querySelectorAll("#tabs button").forEach(b=>b.onclick=()=>{
   ["overview","network","docker","haversion","logs","mirrors","markers","ota","system"].forEach(t=>
     $("tab-"+t).classList.toggle("hidden",t!==b.dataset.t));
   if(b.dataset.t==="logs")loadLogs();if(b.dataset.t==="overview")loadStatus();
-  if(b.dataset.t==="network")loadNetwork();if(b.dataset.t==="docker")loadDocker();
+  if(b.dataset.t==="network"){loadNetwork();loadRouter()}if(b.dataset.t==="docker")loadDocker();
   if(b.dataset.t==="markers")loadMarkers();
   if(b.dataset.t==="haversion"){loadHAVersions();loadBackups();pollJob()}
   if(b.dataset.t==="mirrors")loadScan();
@@ -294,6 +324,12 @@ async function loadMarkers(){const {d}=await api("/api/markers");const m=d.marke
   $("mkWarn").textContent=(m.warnings||[]).join("；");
   $("mkZone").value=m.zone;$("mkMirrors").value=m.mirrors;$("mkDefinst").value=m.definst;
   $("mkLang").value=m.lang;$("mkProxy").value=m.githubProxy||"";$("mkAutoscan").value=m.autoscan||"off";
+  $("mkPort80").value=m.port80||"off";$("mkRouterConfig").value=m.routerConfig||"panel";
+  const rsel=new Set(m.addonRepos||[]);
+  $("mkRepos").innerHTML=(d.repoCatalog||[]).map(c=>
+    '<label style="display:block;margin:4px 0"><input type="checkbox" class="mkRepo" value="'+esc(c.id)+
+    '" style="width:auto;margin:0 6px 0 0"'+(rsel.has(c.id)?" checked":"")+">"+esc(c.name)+
+    ' <span class="muted">'+esc(c.source)+"</span></label>").join("");
   const sel=new Set(m.definstItems||[]);
   $("mkItems").innerHTML=(d.catalog||[]).map(c=>
     '<label style="display:block;margin:4px 0"><input type="checkbox" class="mkItem" value="'+esc(c.id)+
@@ -303,15 +339,20 @@ async function loadMarkers(){const {d}=await api("/api/markers");const m=d.marke
   $("dfState").textContent="状态: "+(s.status||"pending")+(s.note?" · "+s.note:"")+
     (s.finishedAt?" · 完成于 "+s.finishedAt:"");
   const items=s.items||{};
+  const repos=s.repos||{};
+  const rowOf=(name,r)=>"<tr><td>"+esc(name)+'</td><td><span class="tag '+
+    (r&&(r.status==="installed"||r.status==="exists")?"ok":r?"bad":"")+'">'+
+    esc(r?r.status:"未执行")+"</span></td><td>"+esc(r?r.detail||"":"")+"</td></tr>";
   $("dfTbl").innerHTML="<tr><th>项目</th><th>结果</th><th>说明</th></tr>"+
-   ((d.catalog||[]).map(c=>{const r=items[c.id];
-     return "<tr><td>"+esc(c.name)+'</td><td><span class="tag '+
-      (r&&(r.status==="installed"||r.status==="exists")?"ok":r?"bad":"")+'">'+
-      esc(r?r.status:"未执行")+"</span></td><td>"+esc(r?r.detail||"":"")+"</td></tr>"}).join(""))}
+   (d.catalog||[]).map(c=>rowOf(c.name,items[c.id])).join("")+
+   (d.repoCatalog||[]).map(c=>rowOf("加载项仓库："+c.name,repos[c.id])).join("")}
 async function saveMarkers(){
   const body={zone:$("mkZone").value,mirrors:$("mkMirrors").value,definst:$("mkDefinst").value,
     definstItems:[...document.querySelectorAll(".mkItem:checked")].map(x=>x.value),
-    lang:$("mkLang").value,githubProxy:$("mkProxy").value.trim(),autoscan:$("mkAutoscan").value,password:$("mkPw").value};
+    lang:$("mkLang").value,githubProxy:$("mkProxy").value.trim(),autoscan:$("mkAutoscan").value,
+    port80:$("mkPort80").value,routerConfig:$("mkRouterConfig").value,
+    addonRepos:[...document.querySelectorAll(".mkRepo:checked")].map(x=>x.value),
+    password:$("mkPw").value};
   const {ok,d}=await api("/api/markers",{method:"POST",headers:{"Content-Type":"application/json"},
     body:JSON.stringify(body)});
   $("mkMsg").textContent=ok?d.message:(d.error||"失败");if(ok)loadMarkers()}
@@ -440,5 +481,36 @@ async function loadBootCheck(){const {d}=await api("/api/bootcheck");
   $("bootTbl").innerHTML="<tr><th>项目</th><th>状态</th><th>详情</th></tr>"+
    (d.items||[]).map(i=>"<tr><td>"+esc(i.name)+'</td><td><span class="tag '+(i.ok?"ok":"bad")+'">'+
     (i.ok?"正常":"异常")+"</span></td><td>"+esc(i.detail)+"</td></tr>").join("")}
+async function loadRouter(){const {d}=await api("/api/router");const c=d.config;
+  $("rcLanIP").value=c.lanIP;$("rcPrefix").value=c.prefixLen;
+  $("rcDhcpStart").value=c.dhcpStart;$("rcDhcpEnd").value=c.dhcpEnd;$("rcLease").value=c.leaseHours;
+  $("rcWanMode").value=c.wanMode;$("rcPppoeUser").value=c.pppoeUser||"";
+  $("rcPppoePass").value="";$("rcPppoePass").placeholder=c.pppoePasswordSet?"已设置，留空不改":"未设置";
+  $("rcPppoeWrap").classList.toggle("hidden",c.wanMode!=="pppoe");
+  $("rcDns").value=(c.dnsUpstream||[]).join(", ");
+  $("rcPrevBtn").disabled=!d.hasPrev;
+  $("rcMeta").textContent="当前保存配置: "+c.lanIP+"/"+c.prefixLen+"（网段 "+c.network+"）· WAN "+
+    (c.wanMode==="pppoe"?"PPPoE":"DHCP")+" · 来源 "+(d.source==="file"?"面板保存":"出厂默认")+
+    (d.hasPrev?" · 上一份: "+d.prev.lanIP+"/"+d.prev.prefixLen:" · 无上一份备份")+
+    (d.markerOverride?" · 注意：boot 标记 router_config=factory，开机将强制出厂网段，面板配置暂不生效":"")}
+$("rcWanMode").onchange=e=>$("rcPppoeWrap").classList.toggle("hidden",e.target.value!=="pppoe");
+async function saveRouter(){
+  const lan=$("rcLanIP").value.trim();
+  if(!confirm("确认保存路由配置？重启后生效，届时请用新地址访问：面板 http://"+lan+":8124/ ，HA http://"+lan+":8123/ 。当前连接的设备需重连/续租。上一份配置会自动备份。"))return;
+  const body={lanIP:lan,prefixLen:parseInt($("rcPrefix").value,10),
+    dhcpStart:$("rcDhcpStart").value.trim(),dhcpEnd:$("rcDhcpEnd").value.trim(),
+    leaseHours:parseInt($("rcLease").value,10),wanMode:$("rcWanMode").value,
+    pppoeUser:$("rcPppoeUser").value.trim(),pppoePassword:$("rcPppoePass").value,
+    dnsUpstream:$("rcDns").value.split(",").map(x=>x.trim()).filter(Boolean),
+    password:$("rcPw").value};
+  $("rcMsg").textContent="保存中…";
+  const {ok,d}=await api("/api/router",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+  $("rcMsg").textContent=ok?d.message:(d.error||"失败");if(ok)loadRouter()}
+async function rollbackRouter(target){
+  if(!confirm(target==="prev"?"确认恢复上一份路由配置？重启后生效，届时用恢复后的网关地址访问。":"确认恢复出厂路由配置（192.168.50.1/24、DHCP .100-.200、WAN DHCP）？重启后生效。"))return;
+  const pw=$("rcPw").value||prompt("请输入管理员密码确认:");if(!pw)return;
+  const {ok,d}=await api("/api/router/rollback",{method:"POST",headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({target:target,password:pw})});
+  $("rcMsg").textContent=ok?d.message:(d.error||"失败");if(ok)loadRouter()}
 init();
 </script></body></html>`

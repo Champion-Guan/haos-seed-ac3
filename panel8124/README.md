@@ -98,3 +98,48 @@ Core 升级最新或指定版本升/降级、Supervisor 更新、升级前自动
 - 子命令新增：`mirror-scan` / `boot-check`。冒烟可用
   PANEL_SUPERVISOR_SOCK 指向 mock socket。
 - 功能对齐全表见 project/FEATURE-PARITY.md（仓库 docs/ 同名）。
+
+## dev4：路由配置 / 加载项仓库 / 80 端口（已构建进 dev4 镜像，真机未验证）
+- 路由配置（「网络与路由」页，router.go）：LAN 网关 IP/掩码前缀、
+  DHCP 范围与租期、WAN DHCP/PPPoE 二选一（账号密码）、DNS 上游
+  （出厂定版 223.5.5.5 + 119.29.29.29）。严格校验（私有网段、
+  DHCP 在网段内且不含网关、PPPoE 账号密码非空、DNS 合法），
+  非法拒绝不落盘；写操作密码确认+前端确认，保存只落盘、重启生效。
+  - 持久化：`/mnt/overlay/seed-ac3-panel/router.json`（0600，含
+    PPPoE 密码，API 不回显密码），上一份备份 `router.json.prev`，
+    面板可恢复上一份/出厂（192.168.50.1/24、DHCP .100-.200、WAN DHCP）。
+  - 开机应用：`seed-ac3-router-config.service`（NM/dnsmasq/nft 之前）
+    运行子命令 `apply-router-config`。HAOS 自带 bind 把
+    `/mnt/overlay/etc/NetworkManager/system-connections` 挂到
+    `/etc/NetworkManager/system-connections` 且只建空目录、不拷贝
+    rootfs 板级 keyfile，故生成的 br-lan/lan1-8-slave/wan-dhcp/
+    wan-pppoe keyfile 直接写进该 bind 源目录（0600，只覆盖托管
+    连接）；dnsmasq 与 nftables 配置与镜像源同法 bind 覆盖只读层
+    （`generated/router/seed-ac3-lan.conf`、`router.nft`），改网段/
+    切 PPPoE（WAN_IF=ppp0）时 NM/DHCP/NAT 口径一致。bind 失败只
+    告警不阻塞启动。
+  - 防失联：保存前备份、前端明示新地址；失联时删 overlay 的
+    `router.json` 后重启，或 boot 标记 `router_config=factory`
+    后重启，均回出厂网段。router.json 损坏时自动回退上一份/出厂。
+- 首装加载项仓库（addonrepos.go）：definst 流程经 Supervisor API
+  `GET/POST /store/repositories` 添加仓库（只加仓库不装加载项），
+  标记 `addon_repos=community,zigbee2mqtt,alexbelgium` 控制
+  （definst 总开关下），已存在跳过、失败记 `definst-state.json`
+  的 repos 字段并可面板重试，不阻塞启动。清单 2026-12-23 核实：
+  hassio-addons/repository（官方社区，通常已内置）、
+  zigbee2mqtt/hassio-zigbee2mqtt（官方）、alexbelgium/hassio-addons
+  （第三方，维护活跃）。
+- bemfa 集成加入 definst 清单：社区维护版 skddyj/bemfa（HA 实体
+  同步到巴法云接语音助手；原 larry-wong 版已停更、与新版 HA 不
+  兼容；与 bemfa 官方 behome 方向相反），来源在面板注明。
+- 80 端口标记 `port80=off|panel|ha`（默认 off，8124 独立）：
+  `seed-ac3-port80.service` 运行子命令 `port80-proxy`，panel 反代
+  8124、ha 反代 8123，非法回退 off，面板标记页可改（密码确认、
+  重启生效）；与占 80 的加载项/服务冲突时绑定失败并记日志，
+  不影响 8124/8123。
+- 新 API：`GET/POST /api/router`、`POST /api/router/rollback`；
+  子命令新增 `apply-router-config`、`port80-proxy [panel|ha]`。
+  冒烟可用 PANEL_NM_DIR/PANEL_ROUTER_BIND=0/PANEL_PORT80_ADDR/
+  PANEL_REPO_WAIT_SEC 指向临时环境。真机未验证（NM keyfile 无
+  uuid 沿用既有模板、bind 与服务时序、PPPoE 拨号、Supervisor
+  仓库添加均待真机）。
