@@ -354,8 +354,14 @@ local=/lan/
 # 不读 /etc/resolv.conf（NM 改写，有环路风险），上游面板可改。
 no-resolv
 `)
-	for _, d := range c.DNSUpstream {
-		fmt.Fprintf(&b, "server=%s\n", d)
+	if doh := loadDoH(); doh.Enabled {
+		// dev5 DoH 开：上游指向本机 DoH 转发器（失败自动回退普通上游，
+		// 见 dev5.go）；关则走下面普通上游，可随时回退。
+		b.WriteString("# DoH 已开启（" + doh.Provider + "）：经本机转发器加密查询\nserver=127.0.0.1#5353\n")
+	} else {
+		for _, d := range c.DNSUpstream {
+			fmt.Fprintf(&b, "server=%s\n", d)
+		}
 	}
 	b.WriteString(`
 bogus-priv

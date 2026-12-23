@@ -34,17 +34,18 @@ type definstItem struct {
 }
 
 // 清单（2026-12-23 核实：仓库与 manifest.json domain 均存在）：
-// - hacs: HACS 官方发布包
-// - xiaomi_miot: al-one 米家 MIoT
-// - xiaomi_home: 小米官方 Xiaomi Home
-// - midea_ac_lan: 美的空调局域网
-// - haier: banto6 海尔智家
-// - bemfa: 巴法云（HA 实体同步到巴法云接小爱/天猫精灵/小度语音）。
-//   原 larry-wong/bemfa 已停更且与新版 HA 不兼容；现用社区维护版
-//   skddyj/bemfa（2026-12-23 核实：main 分支 manifest domain=bemfa、
-//   paho-mqtt 2.1.0 已适配新版 HA）。注意与 bemfa 官方 behome 集成
-//   方向相反（behome 是把巴法云设备接入 HA），冬瓜预设的 bemfa 是
-//   语音同步方向，故选 skddyj 版并在面板注明来源。
+//   - hacs: HACS 官方发布包
+//   - xiaomi_miot: al-one 米家 MIoT
+//   - xiaomi_home: 小米官方 Xiaomi Home
+//   - midea_ac_lan: 美的空调局域网
+//   - haier: banto6 海尔智家
+//   - bemfa: 巴法云（HA 实体同步到巴法云接小爱/天猫精灵/小度语音）。
+//     原 larry-wong/bemfa 已停更且与新版 HA 不兼容；现用社区维护版
+//     skddyj/bemfa（2026-12-23 核实：main 分支 manifest domain=bemfa、
+//     paho-mqtt 2.1.0 已适配新版 HA）。注意与 bemfa 官方 behome 集成
+//     方向相反（behome 是把巴法云设备接入 HA），冬瓜预设的 bemfa 是
+//     语音同步方向，故选 skddyj 版并在面板注明来源。
+//
 // 涂鸦为 HA 内置集成（tuya），无需安装，不在清单内。
 var definstCatalog = map[string]definstItem{
 	"hacs": {
@@ -77,9 +78,24 @@ var definstCatalog = map[string]definstItem{
 		Source: "github.com/skddyj/bemfa（社区维护版；原 larry-wong 版已停更）",
 		URL:    "https://codeload.github.com/skddyj/bemfa/zip/refs/heads/main",
 	},
+	// dev5 小众集成（2026-12-24 核实仓库+manifest domain）：
+	// ds_air: mypal/ha-dsair master 分支 domain=ds_air v2.1.1（大金空调）；
+	// vivohomebridge: vivo 官方 ha_vivohomebridge main 分支
+	// domain=vivohomebridge（HA 实体同步 vivo 云，含 aarch64 原生库）。
+	// 两者小众/云依赖，入清单可选但不进出厂默认 definst_items。
+	"ds_air": {
+		ID: "ds_air", Name: "大金空调 DS-AIR（小众，可选）", Domain: "ds_air", Layout: "repo",
+		Source: "github.com/mypal/ha-dsair",
+		URL:    "https://codeload.github.com/mypal/ha-dsair/zip/refs/heads/master",
+	},
+	"vivohomebridge": {
+		ID: "vivohomebridge", Name: "vivo HomeBridge（小众，可选）", Domain: "vivohomebridge", Layout: "repo",
+		Source: "github.com/vivo/ha_vivohomebridge（vivo 官方）",
+		URL:    "https://codeload.github.com/vivo/ha_vivohomebridge/zip/refs/heads/main",
+	},
 }
 
-var definstOrder = []string{"hacs", "xiaomi_miot", "xiaomi_home", "midea_ac_lan", "haier", "bemfa"}
+var definstOrder = []string{"hacs", "xiaomi_miot", "xiaomi_home", "midea_ac_lan", "haier", "bemfa", "ds_air", "vivohomebridge"}
 
 var haConfigDir = envOr("PANEL_HA_CONFIG_DIR", "/mnt/data/supervisor/homeassistant")
 

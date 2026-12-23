@@ -1,0 +1,12 @@
+[Unit]
+Description=SEED AC3 system proxy profile (panel-configured, shell only)
+After=mnt-overlay.mount
+RequiresMountsFor=/mnt/overlay
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/seed-ac3/panel8124 apply-proxy
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

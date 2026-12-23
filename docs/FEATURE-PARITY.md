@@ -8,7 +8,7 @@
 素材/品牌；不做云端 API 依赖、烘焙固定密钥、自建镜像仓库
 （公开镜像源 + GitHub 替代）。
 
-状态图例：✅ 已有（dev4 及以前）｜🟡 部分｜❌ 没有（已排期）｜
+状态图例：✅ 已有（dev5 及以前）｜🟡 部分｜❌ 没有（已排期）｜
 🚫 不做（写明替代）。「已有」均指代码已进镜像；**真机全未验证**
 （刷机闸门：RAM 测试 + 读 U-Boot env + 备份 + 用户确认）。
 
@@ -19,7 +19,7 @@
 | 8124 Web 管理面板（Go 单体） | ✅ 自写 panel8124（Go 静态单文件，仅标准库，中文响应式 UI） | dev1 起 |
 | 系统状态（CPU/内存/温度/磁盘） | ✅ 概览页 | dev1 |
 | 网络管理 | ✅ 网络与路由页（网口/流量/网关/DHCP 租约）+ 路由功能本身（冬瓜没有） | dev1 |
-| 容器管理 | 🟡 HA 与容器页：容器列表、Supervisor 状态/重启、跳转 8123；无容器启停/删除/镜像管理 | 容器生命周期归 Supervisor 管，面板只看+重启；细粒度管理排 dev5（见 §10） |
+| 容器管理 | ✅ dev5：容器列表加启停/重启/日志/资源占用（docker CLI，写操作密码确认，Supervisor/HA 核心容器二次确认）；不做删除/镜像管理（归 Supervisor） | dev5 |
 | 日志查看 | ✅ 日志页（journalctl 按服务过滤，含新服务） | dev1，dev3 扩单位 |
 | 镜像源切换 | ✅ 镜像源页（cn 预置/官方/自定义，立即应用或重启生效） | dev1 |
 | OTA 升级 | ✅ 系统升级页（.raucb 上传校验+rauc install）+ dev3 在线检查/下载 | dev1/dev3 |
@@ -28,7 +28,7 @@
 | 改密码/账号 | ✅ 首访设密（无烘焙口令，优于冬瓜固定 JWT 密钥）、登录限速、改密码 | dev1 |
 | sqlite 状态库 | 🚫 不做：状态用 overlay 分区 JSON 文件（auth/mirrors/markers/definst/rollback/scan/bootcheck），单机够用、无迁移负担 | — |
 | 云端 notice/snippet API | 🚫 不做：无云端依赖；公告类需求用 GitHub Release 说明替代 | 边界 |
-| 蓝牙管理 hook | ❌ 没有：蓝牙走 HA 内置集成；面板不做蓝牙扫描/配对 | 排 dev5 评估 |
+| 蓝牙管理 hook | 🟡 dev5 评估落地：AC3 无板载蓝牙（DTS 无蓝牙节点、wifi/PCIe disabled）；镜像含 bluez+btusb，面板「蓝牙·DoH·代理」页报适配器/服务/USB 状态并给 USB 适配器路径，配对走 HA 内置 bluetooth 集成，面板不做扫描/配对 | 硬件不支持如实标注 |
 | webhookd/websocketd 管理通道 | 🚫 不做：面板自身 API 已覆盖；不额外开管理通道扩大暴露面 | — |
 | 80 端口跟随转发到 HA | ✅ dev4：标记 `port80=off\|panel\|ha`，**出厂默认 off**（8124 独立）；panel 反代 8124、ha 反代 8123，面板可改、重启生效，绑定冲突只记日志 | 用户定默认关；真机未验证 |
 
@@ -50,7 +50,7 @@ Supervisor API（宿主 `ha` CLI 同通道，socket 权限即鉴权，无 token�
 | 写操作密码确认+前端确认 | ✅ | 与既有鉴权一致 |
 | 长操作异步+进度 | ✅ | 单任务槽，后台 goroutine，面板 3 秒轮询阶段/日志，不阻塞 |
 | HAOS 本体版本升降 | 🟡 | HAOS 走 raucb OTA（A/B 槽，失败自动回退旧槽）；面板可在线下载新版包，降级需手动上传旧版 .raucb |
-| 加载项版本管理 | ❌ | 归 Supervisor/HA 前端；面板不重复做。排 dev5 评估 |
+| 加载项版本管理 | ✅ dev5：面板「加载项」页经 Supervisor API 看已装版本/可用更新/触发更新（密码+二次确认） | dev5 |
 
 本机冒烟（mock Supervisor socket）：版本读取、错密拒绝、升级
 latest+自动备份+回滚记录、一键回滚（恢复+切回）、备份列表/下载/
@@ -80,7 +80,7 @@ latest+自动备份+回滚记录、一键回滚（恢复+切回）、备份列�
 | midea_ac_lan / haier | ✅ 美的 / 海尔 | dev2 |
 | bemfa（巴法云） | ✅ dev4 入首装清单：社区维护版 skddyj/bemfa（原 larry-wong 版停更且与新版 HA 不兼容；与官方 behome 方向相反，面板注明来源） | dev4 |
 | tuya_cloud_ha_bridge | ✅ 等价：涂鸦为 HA 内置集成，无需装 | dev2 注明 |
-| ds_air / vivohomebridge | ❌ | 小众，排 dev5 按需 |
+| ds_air / vivohomebridge | ✅ dev5 入首装清单可选（2026-12-24 核实：mypal/ha-dsair master domain=ds_air；vivo/ha_vivohomebridge main domain=vivohomebridge）；小众/云依赖，不进出厂默认 definst_items，面板勾选后首装 | dev5 |
 | wgi_supervisor_panel（自有面板集成） | 🚫 不做：8124 面板独立于 HA，不进 custom_components | — |
 | addon/repo 自动装 | ✅ dev4：definst 经 Supervisor API 加加载项仓库（标记 `addon_repos=community,zigbee2mqtt,alexbelgium`，只加仓库不装加载项，已存在跳过、失败可面板重试） | dev4，真机未验证 |
 | 失败重试/开关 | ✅ 状态文件+面板重试/重置，只自动跑一次，不阻塞启动 | dev2 |
@@ -95,7 +95,7 @@ latest+自动备份+回滚记录、一键回滚（恢复+切回）、备份列�
 | pip 源 | ✅ 清华源（仅宿主） | dev1 |
 | 开机测速选优 autoscan | ✅ dev3：标记 autoscan 控制，docker 启动前并发探测 /v2/、45s 超时、按延迟重排 cn 顺序；面板可手动测速/重排（密码确认）；只重排不擅自换方案 | 本机实测 9 个镜像站全可达并排序 |
 | DNS 写死公共 DNS | ✅ dev4 出厂定版 dnsmasq 上游 223.5.5.5 + 119.29.29.29，面板路由页可改（router.json 持久化） | 真机效果未验证 |
-| DoH（doh-client/resolved） | ❌ | 排 dev5 评估（路由场景收益/复杂度） |
+| DoH（doh-client/resolved） | ✅ dev5 自写：面板开关 DoH 上游（阿里 dns.alidns.com/腾讯 doh.pub，2026-12-24 本机核实可用），dnsmasq 上游指向本机转发器 127.0.0.1#5353（seed-ac3-doh），失败回退普通 DNS；**默认关**、可回退 | dev5，真机未验 |
 | 容器 OCI hooks 干预层 | 🚫 暂缓：收益不明、与 Supervisor 耦合深（REPORT §9 P3） | — |
 
 ## 6. 版本服务 + OTA 自动发现
@@ -119,7 +119,7 @@ latest+自动备份+回滚记录、一键回滚（恢复+切回）、备份列�
 | 整个 /root bind | 🚫 不做：会遮住 HAOS 的 /root/.ssh 与 /root/.docker bind；改为逐项 bind（上行） | 冲突项 |
 | passwd/shadow | 🚫 不 bind：OTA 后用户/口令漂移与锁死风险；root 登录靠 SSH 密钥（/root/.ssh 已持久化）+ 面板密码（overlay），dropbear 主机密钥 /etc/dropbear 已持久化 | 风险项，dev5 亦不排 |
 | cron / exports | 🚫 不 bind：镜像无 crond/nfs-server（§8 瘦镜像原则），bind 空目录无意义；定时任务用 systemd timer/HA 自动化，文件共享装加载项 | 无守护进程 |
-| 代理配置 /etc/proxy | 🟡 github_proxy 标记覆盖下载场景；系统级代理未做 | 排 dev5 |
+| 代理配置 /etc/proxy | 🟡 dev5 部分：面板配置 http_proxy 持久化（overlay proxy.json）+ 生成 profile.d bind，登录 shell 生效；**不劫持 Docker/Supervisor/容器**（改 daemon 代理需重启 Docker 且可能让 Supervisor 拉镜像走错路，风险大不做，容器内代理各加载项自配） | 风险评估后受限落地 |
 
 ## 8. 开机编排与运维工具箱
 
@@ -129,9 +129,10 @@ latest+自动备份+回滚记录、一键回滚（恢复+切回）、备份列�
 | 启动期编排顺序 | ✅ markers→autoscan→mirrors(bind)→containerd/docker→supervisor→panel/definst/bootcheck（systemd 依赖声明） | dev2/dev3 |
 | ttyd 网页终端 7681 | ✅ dev3：镜像含 ttyd，**默认关**；面板开启生成随机口令（basic auth，cred 存 overlay 0600，口令只显示一次），root shell；可重置口令/关闭；勿映射公网 | 比冬瓜默认开更保守 |
 | 运维工具预装 | ✅ dev3 htop+nano，dev4 加 git（带 https 传输）+vim（含 runtime）；skopeo/compose/mc 仍未装（体积/收益） | dev4 |
-| 自有 CLI 群（wgcfg/wgver 等） | 🟡 面板子命令 gen-mirrors/boot-markers/firstboot-install/mirror-scan/boot-check；无独立 CLI 群 | 面板覆盖主要场景；排 dev5 |
+| 自有 CLI 群（wgcfg/wgver 等） | ✅ dev5 独立 CLI `seed-ac3`（/usr/bin，面板二进制 cli 子命令同源逻辑）：status/network/containers/addons/mirrors/doh/proxy/bluetooth/ap/ota-check/logs | dev5 |
 | redis/nfs-server/crond/ntpd 预装 | 🚫 不预装：HA 加载项商店有对应服务，按需装；系统层只留必需 | 瘦镜像原则 |
-| 蓝牙/无线配网工具 | ❌ AC3 无 WiFi（路由器定位）；蓝牙走 HA 集成 | — |
+| 蓝牙/无线配网工具 | 🟡 dev5：蓝牙状态页（无板载，USB 路径）+ 自写配网中心（见下行） | — |
+| BeeconMini 官方配网中心（AC/AP 配网） | 🟡 dev5 自写可达范围：面板「配网中心」LAN 设备/疑似 AP 发现（DHCP+ARP）、AP 登记、WiFi 模板保存/导出、跳转 AP 管理页。**SSID/密码自动下发依赖官方专有 AC/AP 协议，做不了**（不复制官方代码）；官方包解包分析被本机执行风险检查拦截，报告 beeconmini-analysis/REPORT.md，待用户放行再分析 | 边界明示 |
 
 ## 9. 硬件兼容扩展
 
@@ -149,10 +150,14 @@ latest+自动备份+回滚记录、一键回滚（恢复+切回）、备份列�
   工具箱 git/vim｜os-release 构建元数据｜bind 扩围（/root 个人
   配置，冲突/风险项注明不做）｜外置驱动包机制骨架｜DNS 上游
   出厂定版。CI workflows 启用未做（本轮未同步 GitHub），移 dev5。
-- **dev5**：容器细粒度管理｜蓝牙面板管理评估｜DoH 评估｜
-  独立 CLI｜小众集成按需（ds_air/vivohomebridge）｜加载项版本
-  管理评估｜CI workflows 启用验证｜外置驱动包真机验证后启用｜
-  系统级代理评估。
+- **dev5（已交付，2026-12-24）**：容器细粒度管理｜蓝牙状态页
+  （无板载，USB 路径）｜DoH 开关（默认关）｜独立 CLI seed-ac3｜
+  小众集成 ds_air/vivohomebridge 入清单可选｜加载项版本管理｜
+  系统级代理受限落地（shell 层）｜自写配网中心（自动下发依赖
+  官方协议做不了，官方包解包被风险检查拦截待放行）。未做：
+  CI workflows 启用（App 无 workflows 权限，用户手动启用后
+  验证）、外置驱动包真机验证（等真机）、v4l2loopback/RF 驱动
+  （无需求/硬件未验）。
 - **不做**：自建 GHCR/版本/OTA 服务器、云端 API、烘焙密钥、
   OCI hooks、工具箱堆料、劫持 Supervisor 版本通道、整个 /root
   与 passwd/shadow bind、cron/exports bind（无守护进程）。
@@ -175,3 +180,24 @@ HA 版本管理全套（§2）+ 开机镜像测速选优 + OTA 自动发现
 （GitHub Releases/stable.json）+ 开机自检 + ttyd（默认关带鉴权）
 + htop/nano + autoscan 标记。镜像 haos_seed-ac3-19.0.dev3.*，
 dev0/1/2 保留。真机未验证项与刷机闸门不变。
+
+## 13. dev5 交付小结（收尾对齐，2026-12-24）
+
+容器细粒度管理（启停/重启/日志/资源，密码+核心容器二次确认）｜
+蓝牙状态页（无板载，USB 适配器路径）｜DoH 开关（阿里/腾讯源
+核实可用，默认关，失败回退）｜独立 CLI seed-ac3｜加载项版本
+管理（Supervisor API）｜系统级代理受限落地（shell 层，容器
+不劫持并注明风险）｜ds_air/vivohomebridge 入首装清单可选
+（核实仓库+domain，默认不装）｜自写配网中心（发现/登记/
+WiFi 模板/导出；自动下发依赖官方专有协议做不了，官方包解包
+被执行风险检查拦截，见 beeconmini-analysis/REPORT.md）。
+本机冒烟（mock Docker/Supervisor/DoH）：容器错密拒绝/核心
+二次确认/启停/日志/资源、加载项列表+更新、蓝牙状态、DoH
+默认关→开启后 dnsmasq 上游切换+转发器收到查询并走 DoH POST
+（UDP 回写被本机沙箱拦截，真机未验）、代理生成、配网中心
+保存/导出/密码不回显、CLI 各命令——全过。镜像
+haos_seed-ac3-19.0.dev5.*（md5 见 finished-image/NATIVE-BUILD.md
+dev5 条目），dev0-4 保留。真机全未验证，刷机闸门不变。
+剩余未做：CI workflows 启用（用户手动）、外置驱动包真机
+验证、v4l2loopback/RF（无需求）、官方配网自动下发（协议
+边界）、容器删除/镜像管理（归 Supervisor）。

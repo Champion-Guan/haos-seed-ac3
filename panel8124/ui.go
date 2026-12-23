@@ -58,7 +58,7 @@ pre{background:#0d1117;color:#c9d1d9;padding:14px;border-radius:10px;overflow:au
   <button data-t="overview" class="on">概览</button><button data-t="network">网络与路由</button>
   <button data-t="docker">HA 与容器</button><button data-t="haversion">HA 版本</button><button data-t="logs">日志</button>
   <button data-t="mirrors">镜像源</button><button data-t="markers">标记与首装</button><button data-t="ota">系统升级</button>
-  <button data-t="system">系统</button>
+  <button data-t="addons">加载项</button><button data-t="apcenter">配网中心</button><button data-t="advanced">蓝牙·DoH·代理</button><button data-t="system">系统</button>
 </nav>
 <main>
 <section id="tab-overview"><div class="grid" id="statGrid"></div>
@@ -94,6 +94,9 @@ pre{background:#0d1117;color:#c9d1d9;padding:14px;border-radius:10px;overflow:au
 <section id="tab-docker" class="hidden">
   <div class="card"><h3>Supervisor / Docker</h3><p id="dockerMeta" class="muted"></p>
   <div style="overflow:auto"><table id="contTbl"></table></div>
+  <label>管理员密码（容器启停/重启确认）</label><input type="password" id="contPw">
+  <p class="muted" id="contMsg">核心容器（Supervisor/HA）停止/重启需二次确认；日志/资源占用只读。</p>
+  <pre id="contLog" class="hidden"></pre>
   <div class="row mt"><button class="btn ghost" onclick="act('restart-supervisor','重启 Supervisor？HA 会短暂中断。')">重启 Supervisor</button>
   <a class="btn" style="text-decoration:none" id="haLink" target="_blank">打开 Home Assistant (8123)</a></div></div>
 </section>
@@ -125,6 +128,47 @@ pre{background:#0d1117;color:#c9d1d9;padding:14px;border-radius:10px;overflow:au
   <button class="btn ghost" onclick="loadBackups()">刷新列表</button></div>
   <div style="overflow:auto"><table id="bkTbl" class="mt"></table></div>
   <p class="muted" id="bkMsg"></p></div>
+</section>
+<section id="tab-addons" class="hidden">
+  <div class="card"><h3>已装加载项版本</h3><p class="muted" id="addonMeta">加载中…</p>
+  <div style="overflow:auto"><table id="addonTbl"></table></div>
+  <label>管理员密码（触发更新确认）</label><input type="password" id="addonPw">
+  <div class="row mt"><button class="btn ghost" onclick="loadAddons()">刷新</button></div>
+  <p class="muted" id="addonMsg"></p></div>
+</section>
+<section id="tab-apcenter" class="hidden">
+  <div class="card"><h3>配网中心（自写）</h3><div class="warn" id="apBoundary">加载中…</div>
+  <h4>发现的 LAN 设备 / 疑似 AP</h4><div style="overflow:auto"><table id="apDiscTbl"></table></div>
+  <h4>登记的 AP</h4><div style="overflow:auto"><table id="apTbl"></table></div>
+  <label>AP 名称</label><input id="apName"><label>AP IP</label><input id="apIP" placeholder="192.168.50.2">
+  <label>备注</label><input id="apNote">
+  <label>管理员密码（确认）</label><input type="password" id="apPw">
+  <div class="row"><button class="btn" onclick="apAdd()">登记 AP</button>
+  <button class="btn ghost" onclick="loadAPCenter()">重新发现</button></div>
+  <p class="muted" id="apMsg"></p></div>
+  <div class="card mt"><h3>WiFi 配置模板</h3>
+  <label>SSID</label><input id="wifiSsid"><label>密码（留空不改已存）</label><input type="password" id="wifiPw">
+  <label>加密</label><select id="wifiEnc"><option value="wpa2wpa3">WPA2/WPA3</option><option value="wpa2">WPA2</option><option value="wpa3">WPA3</option><option value="open">开放</option></select>
+  <label>频段</label><select id="wifiBand"><option value="dual">双频</option><option value="2.4">2.4GHz</option><option value="5">5GHz</option></select>
+  <label>信道（留空自动）</label><input id="wifiCh">
+  <div class="row"><button class="btn" onclick="wifiSave()">保存模板</button>
+  <button class="btn ghost" onclick="wifiExport()">导出配置 JSON（含密码）</button></div>
+  <p class="muted">保存后请在各 AP 管理页手工填入；自动下发依赖官方专有协议，本面板做不了。</p></div>
+</section>
+<section id="tab-advanced" class="hidden">
+  <div class="card"><h3>蓝牙</h3><p class="muted" id="btMeta">加载中…</p><table id="btTbl"></table>
+  <button class="btn ghost" onclick="loadBluetooth()">刷新</button></div>
+  <div class="card mt"><h3>DNS over HTTPS 上游</h3><p class="muted" id="dohNote"></p>
+  <label>开关</label><select id="dohOn"><option value="off">关（默认，普通 DNS）</option><option value="on">开（DoH 加密查询）</option></select>
+  <label>DoH 源</label><select id="dohProv"><option value="alidns">阿里 AliDNS</option><option value="dnspod">腾讯 DNSPod</option></select>
+  <label>管理员密码（确认）</label><input type="password" id="dohPw">
+  <button class="btn" onclick="saveDoH()">保存并生效</button><p class="muted" id="dohMsg"></p></div>
+  <div class="card mt"><h3>系统级代理</h3><p class="muted" id="proxyNote"></p>
+  <label>开关</label><select id="proxyOn"><option value="off">关</option><option value="on">开</option></select>
+  <label>代理地址 http://host:port</label><input id="proxyUrl" placeholder="http://192.168.50.10:7890">
+  <label>不走代理 no_proxy</label><input id="proxyNo">
+  <label>管理员密码（确认）</label><input type="password" id="proxyPw">
+  <button class="btn" onclick="saveProxy()">保存</button><p class="muted" id="proxyMsg"></p></div>
 </section>
 <section id="tab-logs" class="hidden">
   <div class="card"><div class="row">
@@ -259,13 +303,16 @@ async function logout(){await api("/api/logout",{method:"POST"});location.reload
 $("pw").addEventListener("keydown",e=>{if(e.key==="Enter")doAuth()});
 document.querySelectorAll("#tabs button").forEach(b=>b.onclick=()=>{
   document.querySelectorAll("#tabs button").forEach(x=>x.classList.toggle("on",x===b));
-  ["overview","network","docker","haversion","logs","mirrors","markers","ota","system"].forEach(t=>
+  ["overview","network","docker","haversion","logs","mirrors","markers","ota","addons","apcenter","advanced","system"].forEach(t=>
     $("tab-"+t).classList.toggle("hidden",t!==b.dataset.t));
   if(b.dataset.t==="logs")loadLogs();if(b.dataset.t==="overview")loadStatus();
   if(b.dataset.t==="network"){loadNetwork();loadRouter()}if(b.dataset.t==="docker")loadDocker();
   if(b.dataset.t==="markers")loadMarkers();
   if(b.dataset.t==="haversion"){loadHAVersions();loadBackups();pollJob()}
   if(b.dataset.t==="mirrors")loadScan();
+  if(b.dataset.t==="addons")loadAddons();
+  if(b.dataset.t==="apcenter")loadAPCenter();
+  if(b.dataset.t==="advanced"){loadBluetooth();loadDoH();loadProxy()}
   if(b.dataset.t==="system"){loadTTYD();loadBootCheck()}});
 function fmtUptime(s){const d=Math.floor(s/86400),h=Math.floor(s%86400/3600),m=Math.floor(s%3600/60);
   return (d?d+" 天 ":"")+h+" 小时 "+m+" 分"}
@@ -296,9 +343,75 @@ async function loadNetwork(){const {d}=await api("/api/network");
     :'<tr><td colspan="3" class="muted">暂无租约</td></tr>')}
 async function loadDocker(){const {d}=await api("/api/docker");
   $("dockerMeta").textContent="Docker "+(d.dockerVersion||"?")+" · Supervisor 服务: "+(d.supervisorUnit||"?")+(d.error?" · "+d.error:"");
-  $("contTbl").innerHTML="<tr><th>容器</th><th>镜像</th><th>状态</th></tr>"+
-   (d.containers||[]).map(c=>"<tr><td>"+esc(c.Names)+"</td><td>"+esc(c.Image)+'</td><td><span class="tag '+
-    (String(c.State)==="running"?"ok":"bad")+'">'+esc(c.Status)+"</span></td></tr>").join("")}
+  $("contTbl").innerHTML="<tr><th>容器</th><th>镜像</th><th>状态</th><th>操作</th></tr>"+
+   (d.containers||[]).map(c=>{const n=esc(c.Names);return "<tr><td>"+n+"</td><td>"+esc(c.Image)+'</td><td><span class="tag '+
+    (String(c.State)==="running"?"ok":"bad")+'">'+esc(c.Status)+'</span></td><td>'+
+    '<button class="btn ghost" onclick="contAct(\''+n+'\',\'start\')">启动</button> '+
+    '<button class="btn ghost" onclick="contAct(\''+n+'\',\'stop\')">停止</button> '+
+    '<button class="btn ghost" onclick="contAct(\''+n+'\',\'restart\')">重启</button> '+
+    '<button class="btn ghost" onclick="contAct(\''+n+'\',\'logs\')">日志</button> '+
+    '<button class="btn ghost" onclick="contAct(\''+n+'\',\'stats\')">资源</button></td></tr>"}).join("")}
+async function contAct(name,action){
+  let confirm2=false;
+  if(["start","stop","restart"].includes(action)){
+    if(!confirm("确认对容器 "+name+" 执行 "+action+"？"))return;
+    if(/supervisor|homeassistant|hassio_/i.test(name)&&action!=="start"){
+      if(!confirm("危险：这是 Supervisor/HA 核心容器，"+action+" 会导致 HA 中断。再次确认？"))return;
+      confirm2=true}}
+  const {ok,d}=await api("/api/container",{method:"POST",headers:{"Content-Type":"application/json"},
+   body:JSON.stringify({name,action,password:$("contPw").value,confirm:confirm2,lines:200})});
+  if(action==="logs"||action==="stats"){$("contLog").classList.remove("hidden");
+    $("contLog").textContent=d.log||d.stats||d.error||"(空)"}
+  else{$("contMsg").textContent=ok?d.message:(d.error||"失败");if(ok)loadDocker()}}
+async function loadAddons(){const {ok,d}=await api("/api/addons");
+  if(!ok){$("addonMeta").textContent=d.error||"加载失败";return}
+  $("addonMeta").textContent="共 "+(d.addons||[]).length+" 个已装加载项";
+  $("addonTbl").innerHTML="<tr><th>加载项</th><th>当前版本</th><th>最新版本</th><th>状态</th><th>操作</th></tr>"+
+   (d.addons||[]).map(a=>"<tr><td>"+esc(a.name||a.slug)+"<br><span class=muted>"+esc(a.slug)+"</span></td><td>"+esc(a.version)+"</td><td>"+
+    esc(a.version_latest||"—")+"</td><td>"+esc(a.state||"")+(a.update_available?' <span class="tag bad">有更新</span>':"")+"</td><td>"+
+    (a.update_available?'<button class="btn" onclick="addonUpdate(\''+esc(a.slug)+'\')">更新</button>':"—")+"</td></tr>").join("")}
+async function addonUpdate(slug){if(!confirm("更新加载项 "+slug+"？更新期间该加载项会重启。"))return;
+  if(!confirm("再次确认更新 "+slug+"？"))return;
+  $("addonMsg").textContent="更新中…";
+  const {ok,d}=await api("/api/addons/update",{method:"POST",headers:{"Content-Type":"application/json"},
+   body:JSON.stringify({slug,password:$("addonPw").value,confirm:true})});
+  $("addonMsg").textContent=ok?d.message:(d.error||"失败");if(ok)loadAddons()}
+async function loadBluetooth(){const {d}=await api("/api/bluetooth");
+  $("btMeta").textContent=d.note+" bluetooth 服务: "+(d.bluetoothUnit||"?")+(d.usbBluetooth?" · USB: "+d.usbBluetooth:"");
+  $("btTbl").innerHTML="<tr><th>适配器</th><th>地址</th></tr>"+
+   ((d.adapters||[]).length?d.adapters.map(a=>"<tr><td>"+esc(a.name)+"</td><td>"+esc(a.address)+"</td></tr>").join("")
+    :'<tr><td colspan="2" class="muted">未检测到蓝牙适配器（无板载；插 USB 蓝牙适配器后刷新）</td></tr>')}
+async function loadDoH(){const {d}=await api("/api/doh");$("dohNote").textContent=d.note;
+  $("dohOn").value=d.config.enabled?"on":"off";$("dohProv").value=d.config.provider}
+async function saveDoH(){const {ok,d}=await api("/api/doh",{method:"POST",headers:{"Content-Type":"application/json"},
+  body:JSON.stringify({enabled:$("dohOn").value==="on",provider:$("dohProv").value,password:$("dohPw").value})});
+  $("dohMsg").textContent=ok?d.message:(d.error||"失败")}
+async function loadProxy(){const {d}=await api("/api/proxy");$("proxyNote").textContent=d.note;
+  $("proxyOn").value=d.config.enabled?"on":"off";$("proxyUrl").value=d.config.url||"";$("proxyNo").value=d.config.noProxy||""}
+async function saveProxy(){const {ok,d}=await api("/api/proxy",{method:"POST",headers:{"Content-Type":"application/json"},
+  body:JSON.stringify({enabled:$("proxyOn").value==="on",url:$("proxyUrl").value.trim(),noProxy:$("proxyNo").value.trim(),password:$("proxyPw").value})});
+  $("proxyMsg").textContent=ok?d.message:(d.error||"失败")}
+async function loadAPCenter(){const {d}=await api("/api/apcenter");$("apBoundary").textContent=d.boundary;
+  $("apDiscTbl").innerHTML="<tr><th>IP</th><th>主机名</th><th>MAC</th><th>来源</th><th></th></tr>"+
+   ((d.discovered||[]).length?d.discovered.map(x=>"<tr><td>"+esc(x.ip)+"</td><td>"+esc(x.name)+(x.likelyAP?' <span class="tag ok">疑似AP</span>':"")+"</td><td>"+esc(x.mac)+"</td><td>"+esc(x.source)+'</td><td><a target="_blank" href="http://'+esc(x.ip)+'/">管理页</a></td></tr>').join("")
+    :'<tr><td colspan="5" class="muted">暂无发现（等 AP 拿到 DHCP 租约后刷新）</td></tr>');
+  $("apTbl").innerHTML="<tr><th>名称</th><th>IP</th><th>备注</th><th></th></tr>"+
+   ((d.aps||[]).length?d.aps.map(a=>"<tr><td>"+esc(a.name)+"</td><td>"+esc(a.ip)+"</td><td>"+esc(a.note)+'</td><td><a target="_blank" href="http://'+esc(a.ip)+'/">管理页</a> <button class="btn ghost" onclick="apRemove(\''+esc(a.ip)+'\')">删除</button></td></tr>').join("")
+    :'<tr><td colspan="4" class="muted">未登记</td></tr>');
+  const p=d.profile;$("wifiSsid").value=p.ssid||"";$("wifiEnc").value=p.encryption||"wpa2wpa3";
+  $("wifiBand").value=p.band||"dual";$("wifiCh").value=p.channel||""}
+async function apPost(body){const {ok,d}=await api("/api/apcenter",{method:"POST",headers:{"Content-Type":"application/json"},
+  body:JSON.stringify({...body,password:$("apPw").value})});
+  $("apMsg").textContent=ok?d.message:(d.error||"失败");if(ok)loadAPCenter()}
+function apAdd(){apPost({action:"add-ap",ap:{name:$("apName").value,ip:$("apIP").value.trim(),note:$("apNote").value}})}
+function apRemove(ip){if(confirm("删除登记 AP "+ip+"？"))apPost({action:"remove-ap",ap:{ip}})}
+function wifiSave(){apPost({action:"save-profile",profile:{ssid:$("wifiSsid").value,password:$("wifiPw").value,
+  encryption:$("wifiEnc").value,band:$("wifiBand").value,channel:$("wifiCh").value,hidden:false}})}
+async function wifiExport(){const r=await fetch("/api/apcenter/export",{method:"POST",headers:{"Content-Type":"application/json"},
+  body:JSON.stringify({password:$("apPw").value})});
+  if(!r.ok){$("apMsg").textContent="导出失败（密码？）";return}
+  const b=await r.blob();const a=document.createElement("a");a.href=URL.createObjectURL(b);
+  a.download="seed-ac3-wifi-profile.json";a.click()}
 async function loadLogs(){$("logPre").textContent="加载中…";
   const {d}=await api("/api/logs?unit="+$("logUnit").value+"&lines=300");
   $("logPre").textContent=d.log||d.error||"(空)";$("logPre").scrollTop=$("logPre").scrollHeight}

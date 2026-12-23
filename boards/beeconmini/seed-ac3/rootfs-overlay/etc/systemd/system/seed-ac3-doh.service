@@ -1,0 +1,13 @@
+[Unit]
+Description=SEED AC3 DoH forwarder (127.0.0.1:5353, default off via panel)
+After=network.target mnt-overlay.mount
+RequiresMountsFor=/mnt/overlay
+
+[Service]
+Type=simple
+ExecStart=/usr/lib/seed-ac3/panel8124 doh-proxy
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

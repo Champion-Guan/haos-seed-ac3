@@ -409,7 +409,7 @@ func handleNetwork(w http.ResponseWriter, r *http.Request) {
 // ---------- docker / supervisor ----------
 
 func handleDocker(w http.ResponseWriter, r *http.Request) {
-	out, err := runCmd(15*time.Second, "docker", "ps", "-a", "--format", "{{json .}}")
+	out, err := runCmd(15*time.Second, dockerBin, "ps", "-a", "--format", "{{json .}}")
 	containers := []json.RawMessage{}
 	if err == nil {
 		for _, line := range strings.Split(strings.TrimSpace(out), "\n") {
@@ -418,13 +418,13 @@ func handleDocker(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	ver, _ := runCmd(10*time.Second, "docker", "version", "--format", "{{.Server.Version}}")
+	ver, _ := runCmd(10*time.Second, dockerBin, "version", "--format", "{{.Server.Version}}")
 	supState, _ := runCmd(10*time.Second, "systemctl", "is-active", "haos-supervisor.service")
 	writeJSON(w, 200, map[string]any{
-		"dockerVersion":    strings.TrimSpace(ver),
-		"supervisorUnit":   strings.TrimSpace(supState),
-		"containers":       containers,
-		"error":            errStr(err),
+		"dockerVersion":  strings.TrimSpace(ver),
+		"supervisorUnit": strings.TrimSpace(supState),
+		"containers":     containers,
+		"error":          errStr(err),
 	})
 }
 
@@ -444,8 +444,9 @@ var logUnits = map[string]string{
 	"router": "seed-ac3-router.service", "rauc": "rauc.service",
 	"definst": "seed-ac3-definst.service", "markers": "seed-ac3-markers.service",
 	"autoscan": "seed-ac3-autoscan.service", "bootcheck": "seed-ac3-bootcheck.service",
-	"ttyd": "seed-ac3-ttyd.service",
+	"ttyd":         "seed-ac3-ttyd.service",
 	"routerconfig": "seed-ac3-router-config.service", "port80": "seed-ac3-port80.service",
+	"doh": "seed-ac3-doh.service", "proxy": "seed-ac3-proxy.service", "bluetooth": "bluetooth.service",
 }
 
 func handleLogs(w http.ResponseWriter, r *http.Request) {
@@ -884,6 +885,14 @@ func main() {
 				os.Exit(1)
 			}
 			return
+		case "doh-proxy":
+			runDoHProxy()
+			return
+		case "apply-proxy":
+			runApplyProxy()
+			return
+		case "cli":
+			os.Exit(runCLI(os.Args[2:]))
 		case "port80-proxy":
 			force := ""
 			if len(os.Args) > 2 {
@@ -935,6 +944,32 @@ func main() {
 	}))
 	mux.HandleFunc("/api/router/rollback", requireAuth(handleRouterRollback))
 	mux.HandleFunc("/api/docker", requireAuth(handleDocker))
+	mux.HandleFunc("/api/container", requireAuth(handleContainerAction))
+	mux.HandleFunc("/api/addons", requireAuth(handleAddonsGet))
+	mux.HandleFunc("/api/addons/update", requireAuth(handleAddonUpdate))
+	mux.HandleFunc("/api/bluetooth", requireAuth(handleBluetooth))
+	mux.HandleFunc("/api/doh", requireAuth(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodPost {
+			handleDoHPost(w, r)
+		} else {
+			handleDoHGet(w, r)
+		}
+	}))
+	mux.HandleFunc("/api/proxy", requireAuth(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodPost {
+			handleProxyPost(w, r)
+		} else {
+			handleProxyGet(w, r)
+		}
+	}))
+	mux.HandleFunc("/api/apcenter", requireAuth(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodPost {
+			handleAPCenterPost(w, r)
+		} else {
+			handleAPCenterGet(w, r)
+		}
+	}))
+	mux.HandleFunc("/api/apcenter/export", requireAuth(handleAPCenterExport))
 	mux.HandleFunc("/api/logs", requireAuth(handleLogs))
 	mux.HandleFunc("/api/mirrors", requireAuth(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == http.MethodPost {

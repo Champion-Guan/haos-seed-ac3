@@ -175,6 +175,7 @@ func renderMarkers(m markers) string {
 # definst=on|off            首启自动装集成总开关
 # definst_items=...         自动装清单，逗号分隔，可选:
 #                           hacs,xiaomi_miot,xiaomi_home,midea_ac_lan,haier,bemfa
+#                           小众可选（默认不装）: ds_air,vivohomebridge
 #                           （涂鸦为 HA 内置集成，无需安装）
 # lang=zh-CN|en             8124 面板语言
 # github_proxy=             可选，GitHub 下载代理前缀，如 https://ghfast.top

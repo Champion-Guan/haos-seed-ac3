@@ -1,0 +1,3 @@
+#!/bin/sh
+# SEED AC3 CLI: thin wrapper, logic lives in panel8124 binary (shared with 8124 panel).
+exec /usr/lib/seed-ac3/panel8124 cli "$@"
