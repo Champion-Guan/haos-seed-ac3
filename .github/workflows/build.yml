@@ -1,5 +1,5 @@
 name: build
-# 矩阵构建：每个 board 一个 job。手动构建只上传产物，打 tag（v*）才发布 Release。
+# 矩阵构建：每个 board 一个 job。只有推送 v* tag 才发布 Release。
 # HAOS 冷构建需要较多磁盘和 CPU 时间，GitHub 免费 runner 可能超限。
 on:
   workflow_dispatch:
@@ -8,6 +8,8 @@ on:
         description: 只构建指定 board（留空=全部）
         required: false
   push:
+    branches: [main]
+    paths: [".github/workflows/build.yml"]
     tags: ["v*"]
 
 jobs:
@@ -71,8 +73,8 @@ jobs:
           name: haos-${{ matrix.board }}
           path: out/
 
-      - name: 发布 Release（仅 tag 触发）
-        if: startsWith(github.ref, 'refs/tags/')
+      - name: 发布 Release（仅推送 tag 触发）
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
           files: |
