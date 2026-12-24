@@ -1,0 +1,14 @@
+[Unit]
+Description=SEED AC3 Frigate recording disk (USB ext4 label FRIGATE_REC)
+After=mnt-data.mount
+Before=docker.service haos-supervisor.service
+RequiresMountsFor=/mnt/data
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/seed-ac3/mount-frigate-rec.sh
+# No RemainAfterExit: udev hot-plug must be able to start this again
+# after a boot where the disk was absent.
+
+[Install]
+WantedBy=multi-user.target

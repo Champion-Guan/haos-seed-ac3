@@ -1,0 +1,4 @@
+# SEED AC3: USB recording disk for Frigate (ext4, label FRIGATE_REC).
+# Lives in /usr/lib/udev/rules.d because /etc/udev/rules.d is bind-mounted
+# from the overlay partition (etc-udev-rules.d.mount) and would shadow it.
+ACTION=="add|change", SUBSYSTEM=="block", ENV{ID_FS_LABEL}=="FRIGATE_REC", ENV{ID_FS_TYPE}=="ext4", TAG+="systemd", ENV{SYSTEMD_WANTS}="seed-ac3-frigate-rec.service"

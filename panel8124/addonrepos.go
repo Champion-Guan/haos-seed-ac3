@@ -10,6 +10,17 @@
 //   - zigbee2mqtt: Zigbee2MQTT 官方 add-on 仓库
 //   - alexbelgium: alexbelgium 的第三方 add-on 集（国内常用，
 //     维护活跃；第三方仓库，装加载项前自行判断）
+//   - scrypted: Scrypted 官方 add-on 仓库（摄像头转 HomeKit/
+//     HKSV；2026-12-24 核实 repository.yaml 为官方仓库）
+//   - go2rtc: AlexxIT add-on 仓库（含 go2rtc 加载项；
+//     2026-12-24 核实 repository.json 与 go2rtc 目录）
+//   - frigate: Frigate 官方 add-on 仓库（全天连续录像 NVR；
+//     2026-12-24 核实 repository.yaml 与 frigate 加载项）
+// 摄像头说明：萤石等 H.265 摄像头保持 H.265（内存卡存储省空间），
+// 经 Scrypted HKSV3 转 HomeKit Secure Video，不建议改 H.264。
+// 存储说明：Frigate 连续录像放 USB 机械硬盘（ext4 格式化、
+// 建议独立供电/带电源硬盘盒），HA 数据与系统不放机械盘；
+// 1TB 约可连续录 4-5 天（5 路 H.265），满后自动覆盖最旧录像。
 package main
 
 import (
@@ -45,9 +56,24 @@ var addonRepoCatalog = map[string]addonRepo{
 		URL:    "https://github.com/alexbelgium/hassio-addons",
 		Source: "github.com/alexbelgium/hassio-addons（第三方，维护活跃）",
 	},
+	"scrypted": {
+		ID: "scrypted", Name: "Scrypted",
+		URL:    "https://github.com/koush/scrypted",
+		Source: "github.com/koush/scrypted（Scrypted 官方，摄像头转 HomeKit/HKSV；H.265 保持不变走 HKSV3）",
+	},
+	"frigate": {
+		ID: "frigate", Name: "Frigate",
+		URL:    "https://github.com/blakeblackshear/frigate-hass-addons",
+		Source: "github.com/blakeblackshear/frigate-hass-addons（Frigate 官方，连续录像 NVR；录像存 USB 硬盘 ext4、独立供电，HA 数据不放机械盘，1TB 约录 4-5 天自动覆盖）",
+	},
+	"go2rtc": {
+		ID: "go2rtc", Name: "go2rtc (AlexxIT addons)",
+		URL:    "https://github.com/AlexxIT/hassio-addons",
+		Source: "github.com/AlexxIT/hassio-addons（go2rtc 作者仓库，含 go2rtc 加载项）",
+	},
 }
 
-var addonRepoOrder = []string{"community", "zigbee2mqtt", "alexbelgium"}
+var addonRepoOrder = []string{"community", "zigbee2mqtt", "alexbelgium", "scrypted", "frigate", "go2rtc"}
 
 func normalizeRepoURL(u string) string {
 	u = strings.TrimSpace(strings.ToLower(u))

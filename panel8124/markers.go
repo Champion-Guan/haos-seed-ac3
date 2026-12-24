@@ -32,7 +32,7 @@ var factoryMarkers = markers{
 	Zone: "cn", Mirrors: "cn", Definst: "on",
 	DefinstItems: []string{"hacs", "xiaomi_miot", "xiaomi_home", "midea_ac_lan", "haier", "bemfa"},
 	Lang:         "zh-CN", Autoscan: "on",
-	Port80: "off", AddonRepos: []string{"community", "zigbee2mqtt", "alexbelgium"},
+	Port80: "off", AddonRepos: []string{"community", "zigbee2mqtt", "alexbelgium", "scrypted", "frigate", "go2rtc"},
 	RouterConfig: "panel",
 }
 
@@ -185,7 +185,7 @@ func renderMarkers(m markers) string {
 #                           8124 面板/ha 转 HA 8123。注意与占 80 的
 #                           加载项或其他服务冲突时会绑定失败。
 # addon_repos=...           首装添加的加载项仓库（definst=on 时），
-#                           可选: community,zigbee2mqtt,alexbelgium
+#                           可选: community,zigbee2mqtt,alexbelgium,scrypted,frigate,go2rtc
 #                           留空为不加。只加仓库，不自动装加载项。
 # router_config=panel|factory
 #                           路由配置来源：panel 用面板保存的配置

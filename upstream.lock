@@ -1,6 +1,10 @@
 # 锁定的官方 HAOS 上游版本。CI 检查新 release 后开 PR 更新本文件；
 # 构建只认这里的版本，rebase/构建失败时不发布。
-# 当前为 dev 分支 commit（镜像版本 19.0.dev 系列）；官方发正式版后切到 release tag。
+# 版本号跟官方走（用户定版 2026-12-24）：正式版与官方完全一致、
+# 不加后缀（如官方 18.5 -> 我们 18.5）；真机未验证的 beta 版加
+# beta 后缀（如 18.5.beta1、18.5.beta2，Release tag 写 v18.5-beta1）。
+# UPSTREAM_REF 为官方 tag，UPSTREAM_VERSION 为我们的完整版本号，
+# 第三段写入官方 meta 的 VERSION_SUFFIX（正式版无第三段 = 空后缀）。
 UPSTREAM_REPO=https://github.com/home-assistant/operating-system
-UPSTREAM_REF=c91146d
-UPSTREAM_VERSION=19.0.dev
+UPSTREAM_REF=18.5
+UPSTREAM_VERSION=18.5.beta1

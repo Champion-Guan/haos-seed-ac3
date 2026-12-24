@@ -225,3 +225,20 @@ SHA256SUMS-dev6.txt/stable-dev6.json 生成，源码同步 GitHub。
 .raucb 162,093,908B md5 92267f2d47b947550f347ca5672523a8
 （rauc info 验签通过，compatible haos-seed-ac3，
 Version 19.0.dev6）。dev0-5 保留。真机全未验证，刷机闸门不变。
+
+## 15. 底座切官方正式版 18.5 → 18.5.beta1（已构建，真机未验）
+用户 2026-12-24 决定：底座从官方开发分支（19.0.dev）切最新正式版 18.5，版本号跟官方走（用户定版 2026-12-24：正式版与官方完全一致不加后缀，
+真机未验证的 beta 版加 beta 后缀，如 18.5.beta1，Release tag v18.5-beta1）。评估见 BASE-18.5-ASSESSMENT.md。
+dev6 全部功能平移（面板/路由/镜像/标记/首装/配网中心），另首装加载项仓库新增
+Scrypted（koush/scrypted）、Frigate（blakeblackshear/frigate-hass-addons）、
+go2rtc（AlexxIT/hassio-addons），add-repo 方式、标记可关；摄像头说明按萤石 H.265+HKSV3、
+Frigate 连续录像 USB 1TB 机械盘（ext4、独立供电、HA 数据不放机械盘、约 4-5 天覆盖）写。
+与 19 底座差异：内核 6.18.58（vs .68）、Buildroot 2025.02.19、Docker 29.8.2/containerd 2.3.6、
+ha CLI 容器版 + multicast 预载、erofs lz4hc12、DEPLOYMENT=production。
+产物 finished-image/out/haos_seed-ac3-18.5.beta1.*，RAUC Version 18.5.beta1
+（初版曾名 18.5.1，未发布，产物留底 .pre-mount 后缀）。
+Frigate 录像盘挂载已烤进 rootfs：ext4 卷标 FRIGATE_REC 的 USB 盘经
+seed-ac3-frigate-rec.service（开机 docker 前）+ udev 规则（热插）自动挂到
+/mnt/data/supervisor/media/frigate（Frigate 容器 /media/frigate）；无盘不阻塞
+启动，底层目录 immutable 防录像写进 eMMC，热插后经 Supervisor API 重启
+Frigate 加载项拾取挂载。真机未验证，刷机闸门不变。

@@ -16,10 +16,28 @@ find "$EXT/board" -name "*.sh" -exec chmod +x {} +
 for d in "$EXT"/board/*/seed-ac3/rootfs-overlay/etc/systemd/system; do
   [ -d "$d" ] || continue
   mkdir -p "$d/multi-user.target.wants"
-  for s in dnsmasq seed-ac3-router seed-ac3-panel seed-ac3-mirrors seed-ac3-markers seed-ac3-definst seed-ac3-autoscan seed-ac3-bootcheck seed-ac3-ttyd seed-ac3-router-config seed-ac3-persist seed-ac3-port80 seed-ac3-drivers; do
+  for s in dnsmasq seed-ac3-router seed-ac3-panel seed-ac3-mirrors seed-ac3-markers seed-ac3-definst seed-ac3-autoscan seed-ac3-bootcheck seed-ac3-ttyd seed-ac3-router-config seed-ac3-persist seed-ac3-port80 seed-ac3-drivers seed-ac3-doh seed-ac3-proxy seed-ac3-frigate-rec; do
     [ -f "$d/$s.service" ] && ln -sf "../$s.service" "$d/multi-user.target.wants/$s.service"
   done
 done
+
+# 1b. 驱动补丁分片合并（仓库内因单文件大小拆成 part1..6，构建树里拼回单补丁）
+for d in "$EXT"/board/*/seed-ac3/patches/linux; do
+  [ -d "$d" ] || continue
+  if ls "$d"/*-part1.patch >/dev/null 2>&1; then
+    cat "$d"/*-part*.patch > "$d/0001-net-dsa-rtl837x-community-driver.patch"
+    rm -f "$d"/*-part*.patch
+  fi
+done
+
+# 1c. 版本号跟官方走：UPSTREAM_VERSION 第三段 -> meta VERSION_SUFFIX
+#     （18.5.beta1 -> 官方 meta 18.5 + suffix beta1；正式版 18.5 无第三段则清空 suffix）
+if [ -f "$REPO/upstream.lock" ]; then
+  . "$REPO/upstream.lock"
+  suffix=$(echo "${UPSTREAM_VERSION:-}" | cut -d. -f3)
+  sed -i "s/^VERSION_SUFFIX=.*/VERSION_SUFFIX=\"$suffix\"/" "$EXT/meta"
+  echo "版本: 官方 $UPSTREAM_REF -> 我们 ${UPSTREAM_VERSION:-} (suffix=$suffix)"
+fi
 
 # 2. 编译 8124 面板并放入各 board 的 rootfs-overlay
 #    （面板二进制不入库，构建时从源码生成）

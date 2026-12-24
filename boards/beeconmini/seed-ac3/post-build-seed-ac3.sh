@@ -25,7 +25,8 @@ for d in .config .vim; do
     [ -d "${TARGET_DIR}/root/${d}" ] && chmod 700 "${TARGET_DIR}/root/${d}"
 done
 chmod +x "${TARGET_DIR}/usr/lib/seed-ac3/apply-persist.sh" \
-         "${TARGET_DIR}/usr/lib/seed-ac3/load-drivers.sh" 2>/dev/null || true
+         "${TARGET_DIR}/usr/lib/seed-ac3/load-drivers.sh" \
+         "${TARGET_DIR}/usr/lib/seed-ac3/mount-frigate-rec.sh" 2>/dev/null || true
 
 # dev4: os-release build metadata. HAOS post-build.sh (runs before
 # this script, see BR2_ROOTFS_POST_BUILD_SCRIPT order) writes the
