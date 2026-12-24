@@ -24,8 +24,30 @@ git -C "$OS" submodule update --init --depth 1 buildroot
 
 sh "$REPO/scripts/apply-overlay.sh" "$OS"
 
-# RAUC 签名：本地构建可不签名/自签开发证书；CI 由 Secrets 注入
-# RAUC_KEY / RAUC_CERT / RAUC_INTERMEDIATE 环境变量，见 docs/ota.md。
+# RAUC 签名：官方 rauc.sh 只认容器 /build（即源码树根）下的
+# key.pem / cert.pem，找不到就现生成一次性自签钥匙——那样每版镜像
+# keyring 只认自己那把，下一版 .raucb OTA 验签过不了，只能全量重刷。
+# CI 由 Secrets 注入 RAUC_KEY / RAUC_CERT 环境变量（文件路径），
+# 进容器前必须复制到源码树根，见 docs/ota.md。
+# 官方脚本不支持 intermediate 证书链，RAUC_INTERMEDIATE 暂不传递。
+if [ -n "${RAUC_KEY:-}" ] && [ -n "${RAUC_CERT:-}" ]; then
+  [ -f "$RAUC_KEY" ] || { echo "ERROR: RAUC_KEY 指向的文件不存在: $RAUC_KEY" >&2; exit 1; }
+  [ -f "$RAUC_CERT" ] || { echo "ERROR: RAUC_CERT 指向的文件不存在: $RAUC_CERT" >&2; exit 1; }
+  cp "$RAUC_KEY" "$OS/key.pem"
+  cp "$RAUC_CERT" "$OS/cert.pem"
+  chmod 600 "$OS/key.pem"
+  echo "RAUC: 已注入长期签名密钥（key.pem/cert.pem -> 源码树根）"
+elif [ -n "${RAUC_KEY:-}" ] || [ -n "${RAUC_CERT:-}" ]; then
+  echo "ERROR: RAUC_KEY 与 RAUC_CERT 必须同时设置" >&2
+  exit 1
+else
+  # 无注入密钥：清掉源码树根可能残留的旧钥匙，避免误用上一版的；
+  # 官方脚本将现生成一次性自签钥匙，本版 OTA 链不连续。
+  rm -f "$OS/key.pem" "$OS/cert.pem"
+  echo "WARNING: 未注入 RAUC_KEY/RAUC_CERT，将使用一次性自签开发钥匙；" >&2
+  echo "WARNING: 本版镜像只能全量刷机，下一版 .raucb OTA 验签将失败。" >&2
+  echo "WARNING: 正式发布前请配置 GitHub Secrets，见 docs/ota.md。" >&2
+fi
 cd "$OS"
 ./scripts/enter.sh make "${DEFCONFIG}_defconfig"
 ./scripts/enter.sh make

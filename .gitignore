@@ -3,6 +3,8 @@
 *.key
 rauc-keys/
 secrets/
+# 例外：RAUC 公钥证书可入库（私钥永不入库）
+!docs/rauc-cert.pem
 
 # 构建产物与上游源码
 out/

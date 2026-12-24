@@ -39,6 +39,14 @@ if [ -f "$REPO/upstream.lock" ]; then
   echo "版本: 官方 $UPSTREAM_REF -> 我们 ${UPSTREAM_VERSION:-} (suffix=$suffix)"
 fi
 
+# 1d. beta2 预载：Core 真镜像 + 常用加载项镜像预置进 data 分区
+#     （Frigate 未预置，首装走国内镜像源），刷机包 xz -9e 极限压缩
+if [ -f "$REPO/patches/hassio-preload-beta2.patch" ]; then
+  (cd "$OS" && patch -p1 --forward < "$REPO/patches/hassio-preload-beta2.patch" || true)
+  cp "$REPO/package/hassio/fetch-extra-image.sh" "$EXT/package/hassio/"
+  chmod +x "$EXT/package/hassio/fetch-extra-image.sh"
+fi
+
 # 2. 编译 8124 面板并放入各 board 的 rootfs-overlay
 #    （面板二进制不入库，构建时从源码生成）
 if command -v go >/dev/null 2>&1; then

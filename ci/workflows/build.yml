@@ -83,3 +83,4 @@ jobs:
             out/SHA256SUMS
             out/stable.json
           generate_release_notes: true
+          prerelease: ${{ contains(github.ref, 'beta') }}

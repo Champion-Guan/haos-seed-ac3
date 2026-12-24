@@ -19,6 +19,9 @@
 # addon_repos=...           首装添加的加载项仓库（definst=on 时），
 #                           可选: community,zigbee2mqtt,alexbelgium,scrypted,frigate,go2rtc
 #                           留空为不加。只加仓库，不自动装加载项。
+#                           HA Core/Scrypted/go2rtc 及常用加载项镜像
+#                           已预置进固件；Frigate 未预置，首装走
+#                           国内镜像源下载。
 # router_config=panel|factory
 #                           路由配置来源：panel 用面板保存的配置
 #                           （默认）；factory 强制出厂网段

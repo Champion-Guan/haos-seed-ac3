@@ -242,3 +242,10 @@ seed-ac3-frigate-rec.service（开机 docker 前）+ udev 规则（热插）自�
 /mnt/data/supervisor/media/frigate（Frigate 容器 /media/frigate）；无盘不阻塞
 启动，底层目录 immutable 防录像写进 eMMC，热插后经 Supervisor API 重启
 Frigate 加载项拾取挂载。真机未验证，刷机闸门不变。
+
+## 16. beta2 预载（2026-12-24）
+HA Core + Scrypted/go2rtc/ESPHome/Mosquitto/Zigbee2MQTT/Samba/
+Terminal&SSH/File editor 镜像预置进固件 data 分区，首启/首装
+基本免下载（国内网络友好）；Frigate/Node-RED/Advanced SSH
+因单文件 2GiB 上限未预置，首装走国内镜像源。img.xz 用
+xz -9e，2,113,384,876B。真机未验证。

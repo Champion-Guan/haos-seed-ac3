@@ -21,6 +21,11 @@
 // 存储说明：Frigate 连续录像放 USB 机械硬盘（ext4 格式化、
 // 建议独立供电/带电源硬盘盒），HA 数据与系统不放机械盘；
 // 1TB 约可连续录 4-5 天（5 路 H.265），满后自动覆盖最旧录像。
+// 预置说明（beta2）：HA Core、Scrypted、go2rtc 及常用加载项
+// （Mosquitto/Zigbee2MQTT/Samba/Terminal&SSH/File editor/
+// ESPHome）镜像已预置进固件，首装基本免下载；Frigate
+// （1.47GB）、Node-RED、Advanced SSH 未预置（单文件 2GiB
+// 上限），首装走国内镜像源。
 package main
 
 import (
@@ -64,7 +69,7 @@ var addonRepoCatalog = map[string]addonRepo{
 	"frigate": {
 		ID: "frigate", Name: "Frigate",
 		URL:    "https://github.com/blakeblackshear/frigate-hass-addons",
-		Source: "github.com/blakeblackshear/frigate-hass-addons（Frigate 官方，连续录像 NVR；录像存 USB 硬盘 ext4、独立供电，HA 数据不放机械盘，1TB 约录 4-5 天自动覆盖）",
+		Source: "github.com/blakeblackshear/frigate-hass-addons（Frigate 官方，连续录像 NVR；镜像未预置，首装走国内镜像源下载；录像存 USB 硬盘 ext4、独立供电，HA 数据不放机械盘，1TB 约录 4-5 天自动覆盖）",
 	},
 	"go2rtc": {
 		ID: "go2rtc", Name: "go2rtc (AlexxIT addons)",

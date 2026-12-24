@@ -7,4 +7,4 @@
 # 第三段写入官方 meta 的 VERSION_SUFFIX（正式版无第三段 = 空后缀）。
 UPSTREAM_REPO=https://github.com/home-assistant/operating-system
 UPSTREAM_REF=18.5
-UPSTREAM_VERSION=18.5.beta1
+UPSTREAM_VERSION=18.5.beta2

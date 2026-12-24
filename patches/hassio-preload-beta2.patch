@@ -1,0 +1,60 @@
+diff --git a/buildroot-external/package/hassio/hassio.mk b/buildroot-external/package/hassio/hassio.mk
+index 4f73167..5837e85 100644
+--- a/buildroot-external/package/hassio/hassio.mk
++++ b/buildroot-external/package/hassio/hassio.mk
+@@ -20,9 +20,29 @@ endif
+ 
+ HASSIO_CONTAINER_IMAGES_ARCH = supervisor dns audio cli multicast observer core
+ 
++# SEED AC3 beta2: preload add-on images into the data partition so
++# first install needs (almost) no download on CN networks. Frigate
++# (1.47GB) deliberately not preloaded; first install via CN mirrors.
++# Versions pinned 2026-12-24 (arm64 refs verified with skopeo).
++HASSIO_EXTRA_PRELOAD_IMAGES = \
++	ghcr.io/koush/scrypted:v0.150.0-noble-full \
++	docker.io/alexxit/go2rtc:1.11.0 \
++	ghcr.io/home-assistant/aarch64-app-mosquitto:7.1.3 \
++	ghcr.io/zigbee2mqtt/zigbee2mqtt-aarch64:2.14.4-1 \
++	ghcr.io/home-assistant/aarch64-app-samba:12.11.0 \
++	ghcr.io/home-assistant/aarch64-app-ssh:10.6.0 \
++	ghcr.io/home-assistant/aarch64-app-configurator:6.3.1 \
++	ghcr.io/esphome/esphome-hassio:2026.12.2
++# Cut for 2GiB single-file limit (beta2 first build 2.35GB):
++# Node-RED 22.2.2, Advanced SSH 24.2.1 first-install via mirrors.
++
+ define HASSIO_CONFIGURE_CMDS
+-	# Deploy only landing page for "core" by setting version to "landingpage"
+-	curl -s $(HASSIO_VERSION_URL)$(HASSIO_VERSION_CHANNEL)".json" | jq '.core = "landingpage"' > $(@D)/version.json
++	# SEED AC3 beta2: preload real Core (not landing page) so first
++	# boot needs no Core download. Core tag from version.json
++	# homeassistant[<machine>].
++	curl -s $(HASSIO_VERSION_URL)$(HASSIO_VERSION_CHANNEL)".json" | \
++		jq --arg machine "$(BR2_PACKAGE_HASSIO_MACHINE)" \
++		'.core = .homeassistant[$$machine]' > $(@D)/version.json
+ endef
+ 
+ define HASSIO_BUILD_CMDS
+@@ -32,6 +52,10 @@ define HASSIO_BUILD_CMDS
+ 		$(BR2_EXTERNAL_HAOS_PATH)/package/hassio/fetch-container-image.sh \
+ 			$(BR2_PACKAGE_HASSIO_ARCH) $(BR2_PACKAGE_HASSIO_MACHINE) $(@D)/version.json $(image) "$(HASSIO_DL_DIR)" "$(@D)/images"
+ 	)
++	$(foreach image,$(HASSIO_EXTRA_PRELOAD_IMAGES),\
++		$(BR2_EXTERNAL_HAOS_PATH)/package/hassio/fetch-extra-image.sh \
++			$(image) "$(HASSIO_DL_DIR)" "$(@D)/images"
++	)
+ endef
+ 
+ HASSIO_INSTALL_IMAGES = YES
+diff --git a/buildroot-external/scripts/hdd-image.sh b/buildroot-external/scripts/hdd-image.sh
+index 0506c73..8e37694 100755
+--- a/buildroot-external/scripts/hdd-image.sh
++++ b/buildroot-external/scripts/hdd-image.sh
+@@ -98,7 +98,7 @@ function convert_disk_image_xz() {
+     hdd_img="$(haos_image_name "${hdd_ext}")"
+ 
+     rm -f "${hdd_img}.xz"
+-    xz -3 -T0 "${hdd_img}"
++    xz -9e -T0 "${hdd_img}"
+ }
+ 
+ function convert_disk_image_zip() {
