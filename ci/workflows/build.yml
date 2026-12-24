@@ -26,9 +26,10 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: 释放 runner 磁盘（保留 8124 面板需要的 Go）
-        # beta2 预载 9 件镜像后峰值磁盘比 beta1 多约 7GB
-        # （预载 tar 双份 + data 分区 2.5G + img.xz 2.1G），
-        # run #15 疑似 ENOSPC 失败，清理必须加深。
+        # beta2 预载 9 件镜像后峰值磁盘比 beta1 多约 7GB，
+        # 清理加深仍保留作余量。但 run #15/#16 的 ENOSPC 真因
+        # 是官方 data.ext4 固定 1280M 装不下预载（ext4 内部满），
+        # 已在 apply-overlay.sh 放大到 4096M，与 runner 磁盘无关。
         run: |
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc \
             /usr/local/share/boost /usr/share/swift \

@@ -45,6 +45,19 @@ if [ -f "$REPO/patches/hassio-preload-beta2.patch" ]; then
   (cd "$OS" && patch -p1 --forward < "$REPO/patches/hassio-preload-beta2.patch" || true)
   cp "$REPO/package/hassio/fetch-extra-image.sh" "$EXT/package/hassio/"
   chmod +x "$EXT/package/hassio/fetch-extra-image.sh"
+  # 官方 create-data-partition.sh 把 data.ext4 固定 truncate 1280M 再
+  # loop 挂载往里 docker load；beta2 预载 9 件后内容约 1.9GB，
+  # ENOSPC 发生在 ext4 镜像内部（/mnt/data/docker/containerd），
+  # 与 runner 磁盘无关，清理 runner 无效（run #15/#16 两次坐实）。
+  # 本地原生构建用的替代脚本是动态 sizing，所以本地能过、CI 不能。
+  # 放大到 4096M（ingest 临时双份 blob 也有余量）；脚本结尾
+  # resize2fs -M 会缩回最小尺寸，最终镜像体积不受影响。
+  sed -i 's/truncate --size="1280M"/truncate --size="4096M"/' \
+    "$EXT/package/hassio/create-data-partition.sh"
+  grep -q 'truncate --size="4096M"' \
+    "$EXT/package/hassio/create-data-partition.sh" || {
+    echo "错误: data 分区尺寸补丁未生效（上游脚本可能已改）" >&2; exit 1; }
+  echo "data 分区构建尺寸: 1280M -> 4096M（结尾 resize2fs -M 缩回）"
 fi
 
 # 2. 编译 8124 面板并放入各 board 的 rootfs-overlay
