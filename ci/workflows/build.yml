@@ -8,7 +8,7 @@ on:
         description: 只构建指定 board（留空=全部）
         required: false
   push:
-    branches: [main]
+    branches: [main, beta]  # beta 测试版也触发构建；同步到 .github/workflows 时保留
     paths: [".github/workflows/build.yml", "scripts/**", "panel8124/**", "boards/**", "configs/**", "upstream.lock"]
     tags: ["v*"]
 
