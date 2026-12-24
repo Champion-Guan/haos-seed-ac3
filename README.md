@@ -10,6 +10,11 @@ BeeconMini SEED AC3（MT7986A，2GB RAM，32GB eMMC，RTL8373 交换 + PoE），
 > 本仓库只保存 AC3 的增量层（board 配置、设备树、驱动补丁、rootfs overlay、
 > 自写 8124 管理面板、构建与 CI 脚本），构建时 checkout 官方指定版本再叠加。
 
+## 分支策略
+
+- `main`：正式版。版本号与官方 HAOS 完全一致（如 18.5），真机验证通过才合入。
+- `beta`：测试版。版本号带 beta 后缀（如 18.5.beta1），新功能与官方升版跟踪先到这里，验证通过后合入 `main`。
+
 ## 特性
 
 - 完整 HAOS：Supervisor、加载项、A/B 分区 + RAUC OTA（自签名）
