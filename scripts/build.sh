@@ -49,12 +49,25 @@ else
   echo "WARNING: 正式发布前请配置 GitHub Secrets，见 docs/ota.md。" >&2
 fi
 cd "$OS"
+# CI 磁盘诊断：beta2 预载后峰值大增，失败时日志要能看出是否 ENOSPC
+[ -n "${CI:-}" ] && df -h . "$CACHE_DIR" || true
 ./scripts/enter.sh make "${DEFCONFIG}_defconfig"
 ./scripts/enter.sh make
+[ -n "${CI:-}" ] && df -h . "$CACHE_DIR" || true
 
-# 收集产物
-find output/images -maxdepth 1 \( -name '*.img.xz' -o -name '*.raucb' \) \
-  -exec cp {} "$REPO/out/" \;
+# 收集产物：CI 用 mv 不复制（img.xz 2.1GB，复制再占一份盘）；
+# 本地保留原件供增量构建核查。
+if [ -n "${CI:-}" ]; then
+  find output/images -maxdepth 1 \( -name '*.img.xz' -o -name '*.raucb' \) \
+    -exec mv {} "$REPO/out/" \;
+  # 释放中间产物，给 upload-artifact / Release 上传留盘
+  rm -f output/images/data.ext4 output/images/overlay.ext4 \
+    output/images/rootfs.erofs output/images/kernel.img
+  df -h .
+else
+  find output/images -maxdepth 1 \( -name '*.img.xz' -o -name '*.raucb' \) \
+    -exec cp {} "$REPO/out/" \;
+fi
 (cd "$REPO/out" && sha256sum *.img.xz *.raucb > SHA256SUMS 2>/dev/null || true)
 python3 "$REPO/scripts/make-version-json.py" \
   --version "$UPSTREAM_VERSION" --board "$BOARD" --out "$REPO/out/stable.json"

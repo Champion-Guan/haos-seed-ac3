@@ -27,5 +27,8 @@ dst_image_file_path="${dst_dir}/${image_file_name}.tar"
 	else
 		echo "Skipping download of existing image: ${full_image_name}"
 	fi
-	cp "${image_file_path}" "${dst_image_file_path}"
+	# 硬链接优先：预载 tar 在 dl 缓存与 images 目录各一份，
+	# beta2 合计约 1.9GB 双份占盘；跨挂载硬链接失败才复制。
+	ln -f "${image_file_path}" "${dst_image_file_path}" 2>/dev/null \
+		|| cp "${image_file_path}" "${dst_image_file_path}"
 ) 3>"${image_file_path}.lock"
